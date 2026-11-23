@@ -72,7 +72,25 @@ class GalleryViewModel(c: GlassesController, private val gallery: PhoneGallery) 
 }
 
 /** Shared by the viewer: the same combined list, plus the photo question. */
-class ViewerViewModel(c: GlassesController, gallery: PhoneGallery, private val context: Context) : ControllerViewModel(c) {
+class ViewerViewModel(c: GlassesController, private val gallery: PhoneGallery, private val context: Context) : ControllerViewModel(c) {
+    data class CropUi(val busy: Boolean = false, val status: String = "")
+    val crop: StateFlow<CropUi> = derive { CropUi(it.cropping, it.cropStatus) }
+
+    init {
+        // Report the result and show the new copy when a crop ends.
+        viewModelScope.launch {
+            c.ui.map { it.cropping }.distinctUntilChanged().drop(1).filter { !it }.collect {
+                gallery.refresh()
+                c.ui.value.cropStatus.takeIf { it.isNotEmpty() }?.let(::message)
+            }
+        }
+    }
+
+    fun crop(item: GalleryItem.Phone, spec: wtf.mahdi.glassesconnect.CropSpec) {
+        c.cropMedia(item.uri, item.name, item.takenAt, item.isVideo, spec)
+        message("Cropping… the original is kept")
+    }
+
     val items: StateFlow<List<GalleryItem>> = combine(c.ui, gallery.items) { ui, phone -> GalleryItem.combine(phone, ui.pending, ui.thumbs) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GalleryItem.combine(gallery.items.value, c.ui.value.pending, c.ui.value.thumbs))
 

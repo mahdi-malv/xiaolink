@@ -56,8 +56,14 @@ data class UiState(
     val thumbQueue: Int = 0,
     val syncing: Boolean = false,
     val syncStatus: String = "",
+    /** Centre crop saved as a copy of each newly synced photo/video; null = off (default). */
+    val cropOnSync: CropSpec? = null,
+    /** Manual crop (viewer) in progress. */
+    val cropping: Boolean = false,
+    val cropStatus: String = "",
     val log: List<String> = emptyList(),
     val aiState: String = "Idle",
+    val translate: wtf.mahdi.glassesconnect.ai.TranslateState = wtf.mahdi.glassesconnect.ai.TranslateState(),
     /** SystemSetting bytes as read from the glasses plus local edits. */
     val settings: ByteArray? = null,
     /** Group fields with unsent edits. */
@@ -115,6 +121,7 @@ class GlassesController private constructor(private val app: Application) {
         aiSettings = wtf.mahdi.glassesconnect.ai.AiSettings.load(prefs),
         cloud = CloudState(user = prefs.getString("cloud_user", "").orEmpty()),
         pending = loadPending(prefs),
+        cropOnSync = CropSpec.decode(prefs.getString("crop_on_sync", null)),
         stream = StreamState(
             ssid = prefs.getString("stream_ssid", "").orEmpty(),
             password = prefs.getString("stream_password", "").orEmpty(),
@@ -141,17 +148,38 @@ class GlassesController private constructor(private val app: Application) {
     private val ai = AiAssistant({ _ui.value.aiSettings },
         sendToGlasses = { packet -> session?.send(packet) },
         log = ::log,
-        onState = { st -> _ui.update { it.copy(aiState = st) }; aiWakeLock(st != "Idle") },
+        onState = { st -> _ui.update { it.copy(aiState = st) }; updateWakeLock() },
         onTurn = aiHistory::add)
+    private val translator = wtf.mahdi.glassesconnect.ai.LiveTranslator({ _ui.value.aiSettings },
+        sendToGlasses = { packet -> session?.let { it.send(packet); true } ?: false },
+        log = ::log,
+        onState = { st -> _ui.update { it.copy(translate = st) }; updateWakeLock() },
+        beforeStart = { ai.stop() })
 
     private val wakeLock = app.getSystemService(PowerManager::class.java)
         .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "GlassesConnect:ai").apply { setReferenceCounted(false) }
 
-    /** Keeps the CPU on during an AI turn (screen off): audio decode, Gemini WebSocket, TTS playback. */
-    private fun aiWakeLock(on: Boolean) = if (on) wakeLock.acquire(10 * 60_000L) else if (wakeLock.isHeld) wakeLock.release() else Unit
+    /**
+     * Keeps the CPU on during an AI turn or live translation (screen off): audio decode, Gemini WebSocket, playback.
+     * Translation can run for hours (glasses limit 6 h), so it gets a longer timeout.
+     */
+    private fun updateWakeLock() {
+        val s = _ui.value
+        when {
+            s.translate.active -> wakeLock.acquire(6 * 60 * 60_000L)
+            s.aiState != "Idle" -> wakeLock.acquire(10 * 60_000L)
+            wakeLock.isHeld -> wakeLock.release()
+        }
+    }
 
     /** Ends the current AI turn (Stop on the Gemini tab). */
     fun stopAi() = ai.stop()
+
+    /** Live translation (Gemini tab). Uses the glasses AI Interpreter mic; stops an AI turn first. */
+    fun startTranslation() = translator.start()
+    fun stopTranslation() = translator.stop()
+    /** Saves the translation target language; applies from the next start. */
+    fun setTranslateTarget(value: String) = setAiSettings(_ui.value.aiSettings.copy(translateTarget = value.trim()))
 
     fun log(line: String) {
         android.util.Log.i("GlassesConnect", line)
@@ -173,7 +201,7 @@ class GlassesController private constructor(private val app: Application) {
     /** Saves Gemini settings; an open Gemini session closes so the next wake-up uses them. */
     fun setAiSettings(value: wtf.mahdi.glassesconnect.ai.AiSettings) {
         val clean = value.copy(key = value.key.trim(), liveModel = value.liveModel.trim(), visionModel = value.visionModel.trim(),
-            language = value.language.trim(), instructions = value.instructions.trim())
+            language = value.language.trim(), instructions = value.instructions.trim(), translateTarget = value.translateTarget.trim())
         _ui.update { it.copy(aiSettings = clean) }
         clean.save(prefs)
         ai.resetSession()
@@ -303,6 +331,7 @@ class GlassesController private constructor(private val app: Application) {
                     log("Socket closed${e?.let { ": ${it.message}" } ?: ""}")
                     binder?.cancel()
                     if (generation.get() == gen) {
+                        translator.onDisconnected()
                         _ui.update { it.copy(ready = false, connecting = false, state = "Disconnected") }
                         if (token != null) scheduleReconnect("socket closed")
                     }
@@ -431,6 +460,7 @@ class GlassesController private constructor(private val app: Application) {
         generation.incrementAndGet()
         synchronized(thumbQueue) { thumbQueue.clear(); thumbCurrent = null }
         _ui.update { it.copy(downloading = null, thumbQueue = 0) }
+        translator.onDisconnected()
         session?.close(); session = null
         link?.close(); link = null
         _ui.update { it.copy(ready = false, connecting = false, state = "Disconnected") }
@@ -533,7 +563,12 @@ class GlassesController private constructor(private val app: Application) {
             else -> Unit
         }
         if (event is GlassesEvents.AivsWakeUp || event is GlassesEvents.AivsInstructions) closeVoiceCapture()
-        if (event is GlassesEvents.AivsWakeUp) ai.onWake(event.cmd)
+        if (event is GlassesEvents.AivsWakeUp) {
+            // Untested: the official app blocks XiaoAi wake-up during translation (GlassesDeviceProxy.java:266).
+            if (translator.active) { log("AI wake ignored: live translation running"); session?.send(GlassesCommands.aivsStopCapture()) }
+            else ai.onWake(event.cmd)
+        }
+        if (event is GlassesEvents.RecordResponse) translator.onRecordResponse(event.code, event.reason)
         if (event is GlassesEvents.AivsInstructions && 3 in event.resultTypes) ai.onStopCapture()
         if (event is GlassesEvents.MisProperties) event.battery?.let { b -> _ui.update { it.copy(battery = b) } }
         _ui.update { s ->
@@ -603,7 +638,15 @@ class GlassesController private constructor(private val app: Application) {
      * DATA body from offset 4: u16 massType (1 first voice, 2 follow voice, 3/4 image, 6/7 wake-up voice), u32, u16, payload.
      * Debug only: logs headers and saves files/voice/<time>.raw (length-prefixed packets) and .sbc (payloads).
      */
+    private var recordPackets = 0L
+
     private fun handleVoice(data: ByteArray) {
+        if (wtf.mahdi.glassesconnect.protocol.RecordAudio.isRecordAudio(data)) {
+            // Recording stream (live translation): ~33 packets/s for hours, so no debug files; log a sample.
+            translator.onRecordAudio(data)
+            if (++recordPackets % 1000 == 1L) log("Record audio #$recordPackets size=${data.size} head=${Proto.hex(data.copyOfRange(0, minOf(data.size, 8)))}")
+            return
+        }
         ai.onVoice(data)
         fun u16(o: Int) = ((data[o].toInt() and 255) shl 8) or (data[o + 1].toInt() and 255)
         val cmd = if (data.size > 1) data[1].toInt() and 255 else -1
@@ -622,7 +665,8 @@ class GlassesController private constructor(private val app: Application) {
         }
         voicePackets++; voiceBytes += data.size
         if (type != -1 && type != 1 && type != 2) handleVoiceImage(type, data)
-        if (voicePackets <= 5 || cmd != 2 || voicePackets % 50 == 0) {
+        // Recording streams (0x43 translation, 0x44 speech hub) arrive ~13/s: log them like DATA, not every packet.
+        if (voicePackets <= 5 || (cmd != 2 && cmd != 0x43 && cmd != 0x44) || voicePackets % 50 == 0) {
             val head = Proto.hex(data.copyOfRange(0, minOf(data.size, 24)))
             log("Voice #$voicePackets cmd=$cmd type=$type size=${data.size} head=$head")
         }
@@ -678,6 +722,7 @@ class GlassesController private constructor(private val app: Application) {
     }
 
     private val gallery by lazy { GallerySaver(app) }
+    private val cropper by lazy { MediaCropper(app, gallery) }
     @Volatile private var p2pResult: kotlinx.coroutines.CompletableDeferred<GlassesEvents.P2pResult>? = null
 
     private fun syncStatus(text: String) { log("Sync: $text"); _ui.update { it.copy(syncStatus = text) } }
@@ -732,9 +777,18 @@ class GlassesController private constructor(private val app: Application) {
                         }
                         val added = entry.fileAdded
                         val taken = if (added > 1_000_000_000_000L) added else added.takeIf { it > 0 }?.times(1000)
-                        tmp.inputStream().use { gallery.save(name, taken, it) }
+                        val uri = tmp.inputStream().use { gallery.save(name, taken, it) }
                         saved++
                         log("Saved $name (${tmp.length()} B)")
+                        val spec = _ui.value.cropOnSync
+                        if (spec != null && !gallery.isAudio(name)) {
+                            syncStatus("Cropping ${i + 1}/${todo.size}: $name")
+                            runCatching {
+                                cropper.crop(uri, name, taken, gallery.isVideo(name), spec) { p ->
+                                    _ui.update { it.copy(syncStatus = "Cropping ${i + 1}/${todo.size}: $name $p%") }
+                                }
+                            }.onSuccess { log("Cropped copy of $name (${spec.label})") }.onFailure { log("Crop failed $name: ${it.message}") }
+                        }
                     } catch (e: Exception) { log("Download failed $name: ${e.message}") } finally { tmp.delete() }
                 }
                 syncStatus("Done: $saved saved, $present already in gallery" +
@@ -747,6 +801,25 @@ class GlassesController private constructor(private val app: Application) {
                 sync.removeGroup(); sync.close()
                 _ui.update { it.copy(syncing = false) }
             }
+        }
+    }
+
+    fun setCropOnSync(spec: CropSpec?) {
+        val value = spec?.takeUnless { it.isNone }
+        prefs.edit().putString("crop_on_sync", value?.encode()).apply()
+        _ui.update { it.copy(cropOnSync = value) }
+    }
+
+    /** Saves a cropped copy of a phone gallery item. Runs in the app scope, so it goes on after the viewer closes. */
+    fun cropMedia(uri: android.net.Uri, name: String, takenAt: Long?, isVideo: Boolean, spec: CropSpec) {
+        if (_ui.value.cropping) return
+        fun status(text: String) = _ui.update { it.copy(cropStatus = text) }
+        _ui.update { it.copy(cropping = true, cropStatus = "Cropping $name…") }
+        scope.launch {
+            runCatching { cropper.crop(uri, name, takenAt, isVideo, spec) { p -> status("Cropping video $p%") } }
+                .onSuccess { log("Cropped copy of $name (${spec.label})"); status("Saved cropped copy (${spec.label})") }
+                .onFailure { log("Crop failed $name: ${it.message}"); status("Crop failed: ${it.message}") }
+            _ui.update { it.copy(cropping = false) }
         }
     }
 

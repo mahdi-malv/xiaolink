@@ -147,10 +147,19 @@ object GlassesCommands {
     fun settings(): ByteArray = system(14, Proto.encode { message(34) { uint(1, 496) } })
     /** GET_RECORD_STATUS: empty Media; reply id 21 carries RecordStatus (Media f19). MiWearRecordHandler.C. */
     fun recordStatus(): ByteArray = media(21)
-    /** Normal audio recording: type=0; action=0 start, action=1 stop. */
-    fun record(start: Boolean): ByteArray = media(20, Proto.encode {
-        message(17) { uint(1, 0); uint(2, if (start) 0 else 1) }
+    /**
+     * REQUEST_RECORD (Media id 20, f17 RecordRequest {type f1, action f2}); action 0 start, 1 stop (RequestRecord.java:51,63).
+     * type (MediaProtos.java:16-20): 0 normal, 1 realtime, 2 music, 3 translation (AI Interpreter), 4 face translation.
+     */
+    fun record(start: Boolean, type: Int = 0): ByteArray = media(20, Proto.encode {
+        message(17) { uint(1, type); uint(2, if (start) 0 else 1) }
     })
+    /**
+     * AI Interpreter recording (type 3, RequestRecord.java:136; RecordTranslateDetailViewModel$startGlassRecord$1.java:57).
+     * Mic audio should arrive on the voice channel with b1 0x43/0x44, b2 format (1 PCM, 4 mSBC), b3-4 BE length,
+     * audio from b5 (MiWearRecordHandler.java:61-80). Untested on device.
+     */
+    fun translateRecord(start: Boolean): ByteArray = record(start, 3)
     val catalog: List<Command> = listOf(
         Command("status", "Battery and device status", 2, 1, "Queries battery, storage and device state.", payload = ::deviceStatus),
         Command("info", "Device information", 2, 2, "Queries firmware and device identity.", payload = { system(2) }),
@@ -163,6 +172,8 @@ object GlassesCommands {
         Command("record_status", "Audio recording status", 18, 21, "Queries the audio recording state.", payload = ::recordStatus),
         Command("record_start", "Start audio recording", 18, 20, "Starts normal audio recording on the glasses. Unverified on this hardware.", true, { record(true) }),
         Command("record_stop", "Stop audio recording", 18, 20, "Stops normal audio recording. Unverified on this hardware.", true, { record(false) }),
+        Command("translate_start", "Start translation mic", 18, 20, "RecordRequest type 3 (AI Interpreter). Glasses should stream mic audio (voice channel, cmd 0x43). Untested.", true) { translateRecord(true) },
+        Command("translate_stop", "Stop translation mic", 18, 20, "RecordRequest type 3 stop. Untested.", true) { translateRecord(false) },
         Command("ai_online", "AI: report online", 14, 5, "AivsStatus voice=idle, device=online. Tells the glasses the phone AI is ready.", true) { aivsStatus(0) },
         Command("ai_listening", "AI: report listening", 14, 5, "AivsStatus voice=recording (2).", true) { aivsStatus(2) },
         Command("ai_wake", "AI: wake from phone", 14, 10, "WakeUpEvent cmd=5 (phone-initiated). Glasses should start streaming mic audio.", true) { aivsWake() },

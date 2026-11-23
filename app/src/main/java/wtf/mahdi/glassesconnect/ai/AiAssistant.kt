@@ -1,8 +1,5 @@
 package wtf.mahdi.glassesconnect.ai
 
-import android.media.AudioAttributes
-import android.media.AudioFormat
-import android.media.AudioTrack
 import org.json.JSONObject
 import wtf.mahdi.glassesconnect.protocol.GlassesCommands
 import java.io.File
@@ -36,7 +33,7 @@ class AiAssistant(
     private val worker = Executors.newSingleThreadScheduledExecutor { Thread(it, "ai") }
     private val vision = GeminiVision()
     private val visionWorker = Executors.newSingleThreadExecutor { Thread(it, "ai-vision") }
-    private val player = Executors.newSingleThreadExecutor { Thread(it, "ai-audio") }
+    private val player = PcmPlayer("ai-audio")
     private val decoder = MsbcDecoder()
     private var gemini: GeminiLive? = null
     /** Settings of the open [gemini] session. */
@@ -44,9 +41,6 @@ class AiAssistant(
     private var session = 0L
     private var phase = Phase.Idle
     private var idleClose: ScheduledFuture<*>? = null
-    private var track: AudioTrack? = null
-    private var trackRate = 0
-    private var framesWritten = 0L
     private val heard = StringBuilder()
     private val said = StringBuilder()
     private var photoCall: PhotoCall? = null
@@ -155,7 +149,6 @@ class AiAssistant(
 
     fun close() = worker.execute {
         gemini?.close(); gemini = null
-        stopPlayback()
         player.shutdown(); visionWorker.shutdown(); worker.shutdown()
     }
 
@@ -191,7 +184,7 @@ class AiAssistant(
                 if (phase == Phase.Listening) sendToGlasses(GlassesCommands.aivsStopCapture())
                 setPhase(Phase.Speaking)
             }
-            if (phase == Phase.Speaking) player.execute { play(pcm, sampleRate) }
+            if (phase == Phase.Speaking) player.write(pcm, sampleRate)
         }
         override fun onToolCall(id: String, name: String, args: JSONObject) = worker.execute {
             if (name != GeminiLive.TOOL_TAKE_PHOTO && name != GeminiLive.TOOL_CAPTURE_PHOTO) {
@@ -223,8 +216,7 @@ class AiAssistant(
             turn.take(heard, said)
             if (photoCall != null || awaitingAnswer) return@execute
             // Report idle after the queued audio finishes playing.
-            player.execute {
-                drain()
+            player.drain {
                 worker.execute { if (phase == Phase.Speaking || phase == Phase.Thinking) finishTurn() }
             }
         }
@@ -289,36 +281,7 @@ class AiAssistant(
         sendToGlasses(GlassesCommands.aivsStatus(voice, tts))
     }
 
-    // Runs on the player thread.
-    private fun play(pcm: ByteArray, rate: Int) {
-        if (track == null || trackRate != rate) {
-            track?.release()
-            val min = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
-            track = AudioTrack.Builder()
-                .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
-                .setAudioFormat(AudioFormat.Builder().setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
-                .setBufferSizeInBytes(maxOf(min, rate / 2))
-                .setTransferMode(AudioTrack.MODE_STREAM).build()
-                .also { it.play() }
-            trackRate = rate; framesWritten = 0
-        }
-        track?.write(pcm, 0, pcm.size)
-        framesWritten += pcm.size / 2
-    }
-
-    // Runs on the player thread: waits until written audio has played (max 30 s).
-    private fun drain() {
-        val t = track ?: return
-        val end = System.currentTimeMillis() + 30_000
-        while (System.currentTimeMillis() < end && (t.playbackHeadPosition.toLong() and 0xffffffffL) < framesWritten) Thread.sleep(50)
-    }
-
-    private fun stopPlayback() = player.execute {
-        track?.let { it.pause(); it.flush(); it.release() }
-        track = null; trackRate = 0; framesWritten = 0
-    }
+    private fun stopPlayback() = player.stop()
 
     private class PhotoCall(val id: String, val name: String, val question: String)
 

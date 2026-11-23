@@ -17,9 +17,12 @@ data class AiSettings(
     val language: String = "",
     /** Free text added to the built-in system prompt. */
     val instructions: String = "",
+    /** Live translation target language, e.g. "English"; blank = [language], else the phone language. */
+    val translateTarget: String = "",
 ) {
     val live get() = liveModel.ifBlank { BuildConfig.GEMINI_MODEL }
     val vision get() = visionModel.ifBlank { BuildConfig.GEMINI_VISION_MODEL }
+    val translateTo get() = translateTarget.ifBlank { language }.ifBlank { java.util.Locale.getDefault().getDisplayLanguage(java.util.Locale.ENGLISH) }
 
     /** Built-in prompt (tool rules) plus the user's language and instructions. */
     fun systemPrompt(base: String) = buildString {
@@ -32,6 +35,7 @@ data class AiSettings(
     fun save(prefs: SharedPreferences) = prefs.edit()
         .putString(K_KEY, key).putString(K_LIVE, liveModel).putString(K_VISION, visionModel)
         .putString(K_VOICE, voice).putString(K_LANGUAGE, language).putString(K_INSTRUCTIONS, instructions)
+        .putString(K_TRANSLATE, translateTarget)
         .apply()
 
     companion object {
@@ -41,6 +45,7 @@ data class AiSettings(
         private const val K_VOICE = "ai_voice"
         private const val K_LANGUAGE = "ai_language"
         private const val K_INSTRUCTIONS = "ai_instructions"
+        private const val K_TRANSLATE = "translate_target"
 
         fun load(prefs: SharedPreferences) = AiSettings(
             key = prefs.getString(K_KEY, null) ?: BuildConfig.GEMINI_API_KEY,
@@ -49,6 +54,7 @@ data class AiSettings(
             voice = prefs.getString(K_VOICE, "").orEmpty(),
             language = prefs.getString(K_LANGUAGE, "").orEmpty(),
             instructions = prefs.getString(K_INSTRUCTIONS, "").orEmpty(),
+            translateTarget = prefs.getString(K_TRANSLATE, "").orEmpty(),
         )
 
         /** Gemini Live prebuilt voices (ai.google.dev/gemini-api/docs/speech-generation#voices). */

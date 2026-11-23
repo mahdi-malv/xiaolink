@@ -25,7 +25,23 @@ class GeminiLive(
     private val voice: String,
     private val systemPrompt: String,
     private val listener: Listener,
+    private val config: Config = Config(),
 ) {
+    /** Session options; the defaults are the assistant's (tools, barge-in, no resumption). */
+    data class Config(
+        /** Declare take_photo / capture_photo. */
+        val tools: Boolean = true,
+        /** false = activityHandling NO_INTERRUPTION: new speech does not cut the current answer. */
+        val interruptible: Boolean = true,
+        /** Server VAD end-of-speech silence; null = server default. */
+        val silenceMs: Int? = null,
+        /** Sliding-window context compression, so long audio sessions do not hit the context limit. */
+        val compression: Boolean = false,
+        /** Ask for session resumption handles ([Listener.onResumption]); a non-blank value resumes that session. */
+        val resumption: Boolean = false,
+        val resumeHandle: String? = null,
+    )
+
     interface Listener {
         fun onReady()
         fun onAudio(pcm: ByteArray, sampleRate: Int)
@@ -35,6 +51,10 @@ class GeminiLive(
         fun onTurnComplete()
         fun onToolCall(id: String, name: String, args: JSONObject)
         fun onClosed(reason: String)
+        /** Server will close soon (goAway {timeLeft}). The socket's own close follows later. */
+        fun onGoAway(info: String) = onClosed("server goAway: $info")
+        /** sessionResumptionUpdate with a resumable handle. */
+        fun onResumption(handle: String) {}
     }
 
     private val client = OkHttpClient.Builder().pingInterval(20, TimeUnit.SECONDS).build()
@@ -85,7 +105,21 @@ class GeminiLive(
                 JSONObject().put("prebuiltVoiceConfig", JSONObject().put("voiceName", voice))))
         })
         .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemPrompt))))
-        .put("tools", JSONArray().put(JSONObject().put("functionDeclarations", JSONArray().put(JSONObject()
+        .apply {
+            if (!config.interruptible || config.silenceMs != null) put("realtimeInputConfig", JSONObject().apply {
+                if (!config.interruptible) put("activityHandling", "NO_INTERRUPTION")
+                config.silenceMs?.let { put("automaticActivityDetection", JSONObject().put("silenceDurationMs", it)) }
+            })
+            if (config.compression) put("contextWindowCompression", JSONObject().put("slidingWindow", JSONObject()))
+            if (config.resumption) put("sessionResumption", JSONObject().apply {
+                config.resumeHandle?.takeIf { it.isNotBlank() }?.let { put("handle", it) }
+            })
+            if (config.tools) put("tools", toolDeclarations())
+        }
+        .put("inputAudioTranscription", JSONObject())
+        .put("outputAudioTranscription", JSONObject()))
+
+    private fun toolDeclarations() = JSONArray().put(JSONObject().put("functionDeclarations", JSONArray().put(JSONObject()
             .put("name", TOOL_TAKE_PHOTO)
             .put("description", "Takes a new photo with the camera on the user's glasses, from the user's point of view, " +
                 "and answers a question about it. Call it every time the question needs to see what the user is looking at now. " +
@@ -96,9 +130,7 @@ class GeminiLive(
                 .put("required", JSONArray().put("question")))).put(JSONObject()
             .put("name", TOOL_CAPTURE_PHOTO)
             .put("description", "Takes a full-resolution photo with the glasses camera and saves it to the user's gallery, " +
-                "like the camera button on the glasses. Call it when the user asks to take, snap or save a picture or photo.")))))
-        .put("inputAudioTranscription", JSONObject())
-        .put("outputAudioTranscription", JSONObject()))
+                "like the camera button on the glasses. Call it when the user asks to take, snap or save a picture or photo."))))
 
     private fun handle(text: String) {
         val msg = runCatching { JSONObject(text) }.getOrElse { return }
@@ -106,7 +138,10 @@ class GeminiLive(
             synchronized(pending) { ready = true; pending.forEach { socket?.send(it) }; pending.clear() }
             listener.onReady()
         }
-        msg.optJSONObject("goAway")?.let { listener.onClosed("server goAway: $it") }
+        msg.optJSONObject("goAway")?.let { listener.onGoAway(it.toString()) }
+        msg.optJSONObject("sessionResumptionUpdate")?.let { u ->
+            u.optString("newHandle").takeIf { u.optBoolean("resumable") && it.isNotEmpty() }?.let(listener::onResumption)
+        }
         msg.optJSONObject("toolCall")?.optJSONArray("functionCalls")?.let { calls ->
             for (i in 0 until calls.length()) calls.optJSONObject(i)?.let { listener.onToolCall(it.optString("id"), it.optString("name"), it.optJSONObject("args") ?: JSONObject()) }
         }

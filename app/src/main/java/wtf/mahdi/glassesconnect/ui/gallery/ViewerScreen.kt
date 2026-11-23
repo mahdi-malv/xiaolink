@@ -25,6 +25,23 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
+import wtf.mahdi.glassesconnect.CropSpec
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -78,7 +95,11 @@ fun ViewerScreen(startKey: String) {
     val start = remember { items.indexOfFirst { it.key == startKey }.coerceAtLeast(0) }
     val pager = rememberPagerState(start) { items.size }
     var asking by rememberSaveable { mutableStateOf(false) }
+    var cropping by rememberSaveable { mutableStateOf(false) }
+    var zoomed by remember { mutableStateOf(false) }
+    val crop by vm.crop.collectAsStateWithLifecycle()
     val item = items.getOrNull(pager.currentPage)
+    LaunchedEffect(pager.currentPage) { zoomed = false }
 
     Column(Modifier.fillMaxSize().background(Color.Black)) {
         Row(Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 56.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -94,8 +115,14 @@ fun ViewerScreen(startKey: String) {
         }
         if (items.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             Text("Nothing to show", color = Color.White.copy(alpha = 0.7f))
-        } else HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), key = { items[it].key }) { page ->
-            Page(items[page], active = page == pager.currentPage)
+        } else HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), key = { items[it].key }, userScrollEnabled = !zoomed) { page ->
+            val active = page == pager.currentPage
+            Page(items[page], active = active) { if (active) zoomed = it }
+        }
+        if (crop.busy) Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            CircularProgressIndicator(Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp)
+            Text(crop.status, color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall)
         }
         Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
             val phone = item as? GalleryItem.Phone
@@ -109,6 +136,7 @@ fun ViewerScreen(startKey: String) {
             ViewerAction("Ask Gemini", R.drawable.ic_auto_awesome, enabled = phone != null && !phone.isVideo, tint = Color(0xFF8FE3EE)) {
                 vm.resetAnswer(); asking = true
             }
+            ViewerAction("Crop", R.drawable.ic_crop, enabled = phone != null && !crop.busy) { cropping = true }
             ViewerAction("Open", R.drawable.ic_photo_library, enabled = phone != null) {
                 phone?.let {
                     runCatching {
@@ -121,19 +149,79 @@ fun ViewerScreen(startKey: String) {
     }
     val phone = item as? GalleryItem.Phone
     if (asking && phone != null) AskSheet(vm, phone) { asking = false }
+    if (cropping && phone != null) CropSheet(
+        "Crop ${if (phone.isVideo) "video" else "photo"}", initial = CropSpec(1.5f), action = "Save cropped copy",
+        onApply = { spec -> spec?.let { vm.crop(phone, it) }; cropping = false }, onDismiss = { cropping = false },
+        model = phone.uri, width = phone.width, height = phone.height,
+        note = if (phone.isVideo) "The video is re-encoded. This takes about as long as the video plays." else null,
+    )
 }
 
 @Composable
-private fun Page(item: GalleryItem, active: Boolean) {
+private fun Page(item: GalleryItem, active: Boolean, onZoom: (Boolean) -> Unit) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         when (item) {
-            is GalleryItem.Phone -> if (item.isVideo && active) VideoPlayer(item) else AsyncImage(item.uri, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+            is GalleryItem.Phone -> when {
+                item.isVideo && active -> VideoPlayer(item)
+                item.isVideo -> AsyncImage(item.uri, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                else -> ZoomableImage(item.uri, item.key, onZoom)
+            }
             is GalleryItem.Glasses -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 if (item.thumb != null) AsyncImage(File(item.thumb), null, Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth)
                 Text("Still on the glasses. This is a small preview;\nSync copies the full file to this phone.",
                     color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
             }
         }
+    }
+}
+
+/**
+ * Pinch to zoom (1..6x, around the fingers), drag to pan while zoomed, double-tap to zoom in at the tap or reset.
+ * At 1x one-finger drags are not consumed, so the pager still swipes; the viewer turns the pager off while zoomed.
+ */
+@Composable
+private fun ZoomableImage(model: Any, key: String, onZoom: (Boolean) -> Unit) {
+    var scale by remember(key) { mutableFloatStateOf(1f) }
+    var offset by remember(key) { mutableStateOf(Offset.Zero) }
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    val zoomed = scale > 1.01f
+    LaunchedEffect(zoomed) { onZoom(zoomed) }
+    fun clamp(o: Offset, s: Float): Offset {
+        val mx = size.width * (s - 1) / 2; val my = size.height * (s - 1) / 2
+        return Offset(o.x.coerceIn(-mx, mx), o.y.coerceIn(-my, my))
+    }
+    /** Keeps the content point under [focus] (screen px) fixed while the scale goes to [s]. */
+    fun zoomTo(s: Float, focus: Offset, pan: Offset = Offset.Zero) {
+        if (!s.isFinite() || !focus.isSpecified || !pan.isSpecified || size == IntSize.Zero) return
+        val target = s.coerceIn(1f, 6f)
+        val f = focus - Offset(size.width / 2f, size.height / 2f)
+        offset = clamp((offset - f) * (target / scale) + f + pan, target)
+        scale = target
+        if (scale <= 1.01f) { scale = 1f; offset = Offset.Zero }
+    }
+    Box(
+        Modifier.fillMaxSize().clipToBounds().onSizeChanged { size = it }
+            .pointerInput(key) {
+                detectTapGestures(onDoubleTap = { tap -> if (scale > 1.01f) zoomTo(1f, tap) else zoomTo(2.5f, tap) })
+            }
+            .pointerInput(key) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    do {
+                        val event = awaitPointerEvent()
+                        val fingers = event.changes.count { it.pressed }
+                        // The lift event has no pressed pointer: its centroid is Unspecified (NaN) and would turn the offset into NaN.
+                        val centroid = event.calculateCentroid(useCurrent = true)
+                        if (fingers >= 1 && centroid.isSpecified && (fingers >= 2 || scale > 1.01f)) {
+                            zoomTo(scale * event.calculateZoom(), centroid, event.calculatePan())
+                            event.changes.forEach { if (it.positionChanged()) it.consume() }
+                        }
+                    } while (event.changes.any { it.pressed })
+                }
+            }
+            .graphicsLayer { scaleX = scale; scaleY = scale; translationX = offset.x; translationY = offset.y },
+    ) {
+        AsyncImage(model, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
     }
 }
 

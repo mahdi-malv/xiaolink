@@ -82,6 +82,13 @@ class AiViewModel(c: GlassesController) : ControllerViewModel(c) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun stop() = c.stopAi()
+
+    val translate: StateFlow<TranslateUi> = derive {
+        TranslateUi(it.translate, it.aiSettings.translateTo, it.ready, it.aiSettings.key.isNotBlank())
+    }
+    fun startTranslation() = c.startTranslation()
+    fun stopTranslation() = c.stopTranslation()
+    fun setTranslateTarget(value: String) = c.setTranslateTarget(value)
 }
 
 @Composable
@@ -91,6 +98,7 @@ fun AiScreen() {
     CollectMessages(vm)
     val st by vm.state.collectAsStateWithLifecycle()
     val sessions by vm.sessions.collectAsStateWithLifecycle()
+    val translate by vm.translate.collectAsStateWithLifecycle()
     val nav = LocalNav.current
 
     Column(Modifier.fillMaxSize()) {
@@ -98,6 +106,9 @@ fun AiScreen() {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             item(key = "status") { StatusCard(st, onStop = vm::stop, onSetup = { nav.go(Route.AiSettings) }) }
+            item(key = "translate") {
+                TranslateCard(translate, onStart = vm::startTranslation, onStop = vm::stopTranslation, onTarget = vm::setTranslateTarget)
+            }
             if (sessions.isEmpty()) item(key = "empty") {
                 Text("Conversations show up here: what you asked, what Gemini answered and the photos it looked at.",
                     Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 32.dp),

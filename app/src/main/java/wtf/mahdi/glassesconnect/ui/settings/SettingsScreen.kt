@@ -18,6 +18,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import wtf.mahdi.glassesconnect.ui.components.LocalSnack
+import wtf.mahdi.glassesconnect.ui.components.XIcon
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -45,11 +49,11 @@ import wtf.mahdi.glassesconnect.ui.components.XTextField
 import wtf.mahdi.glassesconnect.ui.components.splitNote
 import wtf.mahdi.glassesconnect.ui.theme.Xiao
 
-data class SettingsUi(val setting: ByteArray?, val ready: Boolean)
+data class SettingsUi(val setting: ByteArray?, val ready: Boolean, val address: String)
 
 /** Glasses settings (System id 14 read / id 15 write). Each change is written at once; see [ControllerViewModel.writeSetting]. */
 class SettingsViewModel(c: GlassesController) : ControllerViewModel(c) {
-    val state: StateFlow<SettingsUi> = derive { SettingsUi(it.settings, it.ready) }
+    val state: StateFlow<SettingsUi> = derive { SettingsUi(it.settings, it.ready, it.address) }
     fun read() { if (c.ui.value.ready) { c.readSettings(); message("Reading settings from the glasses") } else message("Connect the glasses first") }
     fun loadOnce() { if (c.ui.value.ready && c.ui.value.settings == null) c.readSettings() }
 }
@@ -71,6 +75,8 @@ fun SettingsScreen() {
     val ui by vm.state.collectAsStateWithLifecycle()
     val nav = LocalNav.current
     val c = Xiao.colors
+    val clipboard = LocalClipboardManager.current
+    val snack = LocalSnack.current
     var edit by remember { mutableStateOf<Edit?>(null) }
     LaunchedEffect(ui.ready) { vm.loadOnce() }
     val setting = ui.setting
@@ -79,6 +85,16 @@ fun SettingsScreen() {
         AppBar("Glasses settings", onBack = nav::back) { IconBtn(R.drawable.ic_refresh, "Read from glasses", vm::read, enabled = ui.ready) }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp).navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            SectionLabel("Device")
+            ListGroup {
+                row {
+                    // Bluetooth MAC of the paired glasses (also the bind "mac"/"randomMac"); tap to copy for reuse.
+                    ListRow("Bluetooth MAC", ui.address.ifEmpty { "No glasses selected" }, R.drawable.ic_bluetooth, monoSubtitle = true,
+                        enabled = ui.address.isNotEmpty(), onClick = {
+                            clipboard.setText(AnnotatedString(ui.address)); snack("MAC address copied")
+                        }, trailing = { if (ui.address.isNotEmpty()) XIcon(R.drawable.ic_content_copy, tint = c.muted, size = 20.dp) })
+                }
+            }
             if (!ui.ready) XCard(Modifier.fillMaxWidth()) {
                 Text("Connect the glasses to change settings.", Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium, color = c.muted)
             }

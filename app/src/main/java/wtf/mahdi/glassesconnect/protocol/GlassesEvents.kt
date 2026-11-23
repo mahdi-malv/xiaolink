@@ -31,8 +31,16 @@ object GlassesEvents {
     }
     /** RecordResponse (Media f18, reply to REQUEST_RECORD id 20): code f1, identifier f2 {id f1}, duration f3. */
     data class RecordResponse(val code: Long, val id: String?, val duration: Long?) : Event {
-        override val summary get() = "Record response code=$code" + (id?.let { " id=$it" } ?: "") + (duration?.let { " duration=$it" } ?: "")
+        /** Why the glasses refused (MiWearRecordHelper.b() toasts); null for 0 OK or an unknown code. */
+        val reason: String? get() = RECORD_ERRORS[code]
+        override val summary get() = "Record response code=$code" + (reason?.let { " ($it)" } ?: "") +
+            (id?.let { " id=$it" } ?: "") + (duration?.let { " duration=$it" } ?: "")
     }
+    /** RecordResponse.code → message (MiWearRecordHelper.b()). */
+    val RECORD_ERRORS = mapOf(
+        6L to "The glasses are in a call", 7L to "The glasses are recording video", 9L to "The glasses voice assistant is busy",
+        10L to "The glasses are already recording", 11L to "Glasses battery is low", 12L to "The glasses are too hot",
+    )
     data class MediaSyncRequest(val channel: Long?) : Event {
         override val summary get() = "Glasses request media sync (channel=$channel)"
     }
