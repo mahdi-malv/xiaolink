@@ -78,11 +78,11 @@ object GlassesCommands {
      * 1 auto, 2 frame rate first, 3 quality first (RTMPLiveManager.startPushLiveStream); livePlatform 0 RTMP;
      * liveMode 1 Wi-Fi/hotspot, 2 wired, 4 via Bluetooth (LiveStreamType.toFirmwareValue). The glasses push RTMP themselves.
      */
-    fun liveStart(url: String, resolution: Int = 2, fps: Int = 30, streamMode: Int = 1, liveMode: Int = 1): ByteArray =
+    fun liveStart(url: String, resolution: Int = 2, fps: Int = 30, streamMode: Int = 1, liveMode: Int = 1, livePlatform: Int = 0): ByteArray =
         interconnection(46, Proto.encode {
             message(34) {
                 uint(1, 1)
-                message(2) { uint(1, resolution); uint(2, fps); uint(3, streamMode); uint(4, 0); uint(5, liveMode); string(6, url) }
+                message(2) { uint(1, resolution); uint(2, fps); uint(3, streamMode); uint(4, livePlatform); uint(5, liveMode); string(6, url) }
             }
         })
     fun liveStop(): ByteArray = interconnection(46, Proto.encode { message(34) { uint(1, 2) } })

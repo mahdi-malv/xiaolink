@@ -55,6 +55,7 @@ import wtf.mahdi.glassesconnect.R
 import wtf.mahdi.glassesconnect.ui.ai.AiPhotoScreen
 import wtf.mahdi.glassesconnect.ui.ai.AiScreen
 import wtf.mahdi.glassesconnect.ui.ai.AiSettingsScreen
+import wtf.mahdi.glassesconnect.ui.ai.VideoChatScreen
 import wtf.mahdi.glassesconnect.ui.components.ProvideSnack
 import wtf.mahdi.glassesconnect.ui.components.XIcon
 import wtf.mahdi.glassesconnect.ui.developer.DeveloperScreen
@@ -115,6 +116,7 @@ fun XiaoApp(controller: GlassesController) {
                             entry<Route.Viewer> { ViewerScreen(it.key) }
                             entry<Route.AiPhoto> { AiPhotoScreen(it.path) }
                             entry<Route.AiSettings> { AiSettingsScreen() }
+                            entry<Route.VideoChat> { VideoChatScreen() }
                             entry<Route.Stream> { StreamScreen() }
                             entry<Route.Settings> { SettingsScreen() }
                             entry<Route.Developer> { DeveloperScreen(it.tab) }

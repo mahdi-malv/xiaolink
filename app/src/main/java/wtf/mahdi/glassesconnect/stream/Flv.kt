@@ -90,4 +90,76 @@ object Flv {
         }
         return out.toByteArray()
     }
+
+    sealed interface Audio
+    /** AAC AudioSpecificConfig (ISO 14496-3) from FLV audio packet type 0. */
+    data class AudioConfig(val specConfig: ByteArray, val sampleRate: Int, val channels: Int) : Audio {
+        override fun equals(other: Any?): Boolean =
+            other is AudioConfig && sampleRate == other.sampleRate && channels == other.channels && specConfig.contentEquals(other.specConfig)
+        override fun hashCode(): Int = 31 * (31 * specConfig.contentHashCode() + sampleRate) + channels
+    }
+    /** Raw AAC frame from FLV audio packet type 1. */
+    class AudioFrame(val data: ByteArray) : Audio
+    data class UnsupportedAudio(val what: String) : Audio
+
+    private val AAC_SAMPLE_RATES = intArrayOf(
+        96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350,
+    )
+
+    /**
+     * FLV audio tag body (RTMP message type 8) → AAC config or raw frame.
+     * Byte 0 high nibble = soundFormat (10 = AAC); byte 1 = aacPacketType (0 AudioSpecificConfig, 1 raw frame).
+     */
+    fun parseAudio(tag: ByteArray): Audio? {
+        if (tag.size < 2) return null
+        val b0 = tag[0].toInt() and 0xff
+        val soundFormat = b0 ushr 4
+        if (soundFormat != 10) return UnsupportedAudio("codec id $soundFormat")
+        return when (tag[1].toInt() and 0xff) {
+            0 -> parseAudioConfig(tag, b0)
+            1 -> if (tag.size > 2) AudioFrame(tag.copyOfRange(2, tag.size)) else null
+            else -> null
+        }
+    }
+
+    /** ISO 14496-3 AudioSpecificConfig: 5-bit AOT, 4-bit samplingFrequencyIndex, 4-bit channelConfiguration. */
+    private fun parseAudioConfig(tag: ByteArray, flvHeader: Int): AudioConfig? {
+        if (tag.size < 4) return null
+        val spec = tag.copyOfRange(2, tag.size)
+        var bitPos = 0
+        fun readBits(count: Int): Int {
+            var v = 0
+            repeat(count) {
+                val byteIdx = bitPos ushr 3
+                if (byteIdx >= spec.size) return -1
+                val bit = (spec[byteIdx].toInt() ushr (7 - (bitPos and 7))) and 1
+                v = (v shl 1) or bit
+                bitPos++
+            }
+            return v
+        }
+        var aot = readBits(5)
+        if (aot < 0) return null
+        if (aot == 31) {
+            val ext = readBits(6)
+            if (ext < 0) return null
+            aot = 32 + ext
+        }
+        val freqIdx = readBits(4)
+        if (freqIdx < 0) return null
+        val sampleRate = when {
+            freqIdx == 15 -> readBits(24).takeIf { it > 0 } ?: return null
+            freqIdx in AAC_SAMPLE_RATES.indices -> AAC_SAMPLE_RATES[freqIdx]
+            else -> return null
+        }
+        val chanCfg = readBits(4)
+        if (chanCfg < 0) return null
+        val channels = when (chanCfg) {
+            in 1..6 -> chanCfg
+            7 -> 8
+            0 -> if (flvHeader and 1 != 0) 2 else 1
+            else -> return null
+        }
+        return AudioConfig(spec, sampleRate, channels)
+    }
 }

@@ -20,6 +20,7 @@ Unofficial Android app for the **Xiaomi AI glasses (662D)**. Use the glasses wit
 | Audio recordings: start/stop from the phone or the two-finger gesture, sync and play in Gallery → Recordings | Works |
 | Gemini voice assistant: touch gesture → glasses microphone → Gemini Live → answer on the glasses speakers | Works |
 | "What am I looking at?": Gemini takes a photo with the glasses camera | Works |
+| Live video chat: glasses 480p RTMP (1 FPS JPEG + AAC mic) → Gemini Live (answers on phone speaker or headset) | Works |
 | Live streaming: the glasses push RTMP to any server (480p–1080p, 15–30 fps) | Works |
 | Live preview on the phone (built-in RTMP receiver, video only) | Works |
 | Bind reset glasses to your Xiaomi account without the official app | Works |

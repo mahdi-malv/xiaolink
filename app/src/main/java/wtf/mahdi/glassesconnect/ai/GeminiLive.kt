@@ -58,7 +58,7 @@ class GeminiLive(
     }
 
     private val client = OkHttpClient.Builder().pingInterval(20, TimeUnit.SECONDS).build()
-    private var socket: WebSocket? = null
+    @Volatile private var socket: WebSocket? = null
     private val pending = ArrayList<String>()
     @Volatile var ready = false; private set
     @Volatile var open = false; private set
@@ -82,6 +82,17 @@ class GeminiLive(
 
     fun sendAudio(pcm: ByteArray) = send(JSONObject().put("realtimeInput", JSONObject().put("audio",
         JSONObject().put("data", Base64.encodeToString(pcm, Base64.NO_WRAP)).put("mimeType", "audio/pcm;rate=16000"))).toString())
+
+    /** Sends one live video frame (JPEG). Drops immediately when [!ready] so stale frames never queue. */
+    fun sendVideo(jpeg: ByteArray): Boolean {
+        if (!ready) return false
+        return socket?.send(videoMessage(jpeg)) == true
+    }
+
+    /** Sends a typed user message as a completed turn. */
+    fun sendText(text: String) {
+        send(textMessage(text))
+    }
 
     fun sendToolResponse(id: String, name: String, response: JSONObject) = send(JSONObject().put("toolResponse",
         JSONObject().put("functionResponses", JSONArray().put(JSONObject().put("id", id).put("name", name).put("response", response)))).toString())
@@ -164,6 +175,31 @@ class GeminiLive(
     companion object {
         const val TOOL_TAKE_PHOTO = "take_photo"
         const val TOOL_CAPTURE_PHOTO = "capture_photo"
+
+        internal fun videoMessage(jpeg: ByteArray): String {
+            val b64 = ByteString.of(*jpeg).base64()
+            return """{"realtimeInput":{"video":{"mimeType":"image/jpeg","data":"$b64"}}}"""
+        }
+
+        internal fun textMessage(text: String): String =
+            """{"clientContent":{"turns":[{"role":"user","parts":[{"text":${jsonQuote(text)}}]}],"turnComplete":true}}"""
+
+        private fun jsonQuote(s: String): String = buildString(s.length + 2) {
+            append('"')
+            for (ch in s) {
+                when (ch) {
+                    '"' -> append("\\\"")
+                    '\\' -> append("\\\\")
+                    '\b' -> append("\\b")
+                    '\u000C' -> append("\\f")
+                    '\n' -> append("\\n")
+                    '\r' -> append("\\r")
+                    '\t' -> append("\\t")
+                    else -> if (ch.code < 0x20) append("\\u%04x".format(ch.code)) else append(ch)
+                }
+            }
+            append('"')
+        }
     }
 
     private fun closed(reason: String) {

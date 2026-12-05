@@ -21,11 +21,21 @@ data class PreviewState(
 
 /**
  * Phone-side receiver: [RtmpServer] on [PORT] + MediaCodec decode to the preview [Surface].
- * The decoder is (re)created on the first key frame after a config or surface change. Audio is ignored.
+ * The decoder is (re)created on the first key frame after a config or surface change.
+ * An optional [Tap] receives parsed video config/frames and raw FLV audio tags (used by LiveVideoChat).
  */
 class LivePreview(private val log: (String) -> Unit, private val onState: (PreviewState) -> Unit) : RtmpServer.Listener {
+    interface Tap {
+        fun onPublish(client: String) {}
+        fun onVideoConfig(config: Flv.Config, width: Int, height: Int) {}
+        fun onVideoFrame(frame: Flv.Frame, timestamp: Long) {}
+        fun onAudio(tag: ByteArray, timestamp: Long) {}
+        fun onDisconnect() {}
+    }
+
     private val server = RtmpServer(PORT, this)
     private val lock = Any()
+    @Volatile private var tap: Tap? = null
     private var state = PreviewState()
     private var surface: Surface? = null
     private var codec: MediaCodec? = null
@@ -38,7 +48,16 @@ class LivePreview(private val log: (String) -> Unit, private val onState: (Previ
 
     private fun update(f: (PreviewState) -> PreviewState) { state = f(state); onState(state) }
 
+    fun setTap(t: Tap?) {
+        val current = synchronized(lock) {
+            tap = t
+            config?.let { Triple(it, metaSize.first, metaSize.second) }
+        }
+        if (t != null && current != null) t.onVideoConfig(current.first, current.second, current.third)
+    }
+
     fun start() = synchronized(lock) {
+        if (server.running) return
         runCatching { server.start() }
             .onSuccess { update { PreviewState(listening = true) } }
             .onFailure { log("RTMP: cannot listen on :$PORT: ${it.message}"); update { s -> s.copy(error = "Port $PORT: ${it.message}") } }
@@ -60,10 +79,13 @@ class LivePreview(private val log: (String) -> Unit, private val onState: (Previ
 
     override fun onLog(line: String) = log(line)
 
-    override fun onPublish(client: String, app: String, stream: String) = synchronized(lock) {
-        config = null; release(); unsupportedLogged = false
-        frames = 0; bytes = 0; statsStart = System.currentTimeMillis()
-        update { it.copy(client = client, codec = null, width = 0, height = 0, fps = 0, kbps = 0, error = null) }
+    override fun onPublish(client: String, app: String, stream: String) {
+        synchronized(lock) {
+            config = null; release(); unsupportedLogged = false
+            frames = 0; bytes = 0; statsStart = System.currentTimeMillis()
+            update { it.copy(client = client, codec = null, width = 0, height = 0, fps = 0, kbps = 0, error = null) }
+        }
+        tap?.onPublish(client)
     }
 
     override fun onMetadata(values: Map<String, Any?>) {
@@ -73,31 +95,48 @@ class LivePreview(private val log: (String) -> Unit, private val onState: (Previ
         if (w > 0 && h > 0) synchronized(lock) { metaSize = w to h }
     }
 
-    override fun onDisconnect() = synchronized(lock) {
-        release(); config = null
-        update { it.copy(client = null, fps = 0, kbps = 0) }
+    override fun onDisconnect() {
+        synchronized(lock) {
+            release(); config = null
+            update { it.copy(client = null, fps = 0, kbps = 0) }
+        }
+        tap?.onDisconnect()
     }
 
-    override fun onVideo(timestamp: Long, data: ByteArray) = synchronized(lock) {
-        stats(data.size)
-        when (val v = Flv.parseVideo(data)) {
-            is Flv.Config -> {
-                val same = config?.let { old ->
-                    old.codec == v.codec && old.lengthSize == v.lengthSize && old.nalus.size == v.nalus.size &&
-                        old.nalus.zip(v.nalus).all { (a, b) -> a.contentEquals(b) }
-                } == true
-                if (!same) {
-                    log("RTMP: video config ${v.codec} (${v.nalus.size} parameter sets, NALU length ${v.lengthSize})")
-                    config = v; release()
-                    update { it.copy(codec = v.codec.name) }
+    override fun onAudio(timestamp: Long, data: ByteArray) {
+        tap?.onAudio(data, timestamp)
+    }
+
+    override fun onVideo(timestamp: Long, data: ByteArray) {
+        var tapConfig: Triple<Flv.Config, Int, Int>? = null
+        var tapFrame: Flv.Frame? = null
+        synchronized(lock) {
+            stats(data.size)
+            when (val v = Flv.parseVideo(data)) {
+                is Flv.Config -> {
+                    val same = config?.let { old ->
+                        old.codec == v.codec && old.lengthSize == v.lengthSize && old.nalus.size == v.nalus.size &&
+                            old.nalus.zip(v.nalus).all { (a, b) -> a.contentEquals(b) }
+                    } == true
+                    if (!same) {
+                        log("RTMP: video config ${v.codec} (${v.nalus.size} parameter sets, NALU length ${v.lengthSize})")
+                        config = v; release()
+                        update { it.copy(codec = v.codec.name) }
+                        tapConfig = Triple(v, metaSize.first, metaSize.second)
+                    }
                 }
+                is Flv.Frame -> {
+                    decode(v, timestamp)
+                    tapFrame = v
+                }
+                is Flv.Unsupported -> if (!unsupportedLogged) {
+                    unsupportedLogged = true; log("RTMP: unsupported video ${v.what}"); update { it.copy(error = "Unsupported video ${v.what}") }
+                }
+                null -> Unit
             }
-            is Flv.Frame -> decode(v, timestamp)
-            is Flv.Unsupported -> if (!unsupportedLogged) {
-                unsupportedLogged = true; log("RTMP: unsupported video ${v.what}"); update { it.copy(error = "Unsupported video ${v.what}") }
-            }
-            null -> Unit
         }
+        tapConfig?.let { tap?.onVideoConfig(it.first, it.second, it.third) }
+        tapFrame?.let { tap?.onVideoFrame(it, timestamp) }
     }
 
     private fun stats(size: Int) {

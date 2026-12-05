@@ -17,6 +17,7 @@ sealed interface Route : NavKey {
     /** AI photo (files/ai-images) from the Gemini history. */
     data class AiPhoto(val path: String) : Route
     data object AiSettings : Route
+    data object VideoChat : Route
     data object Stream : Route
     data object Settings : Route
     data class Developer(val tab: Int = 0) : Route

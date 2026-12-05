@@ -64,6 +64,7 @@ data class UiState(
     val log: List<String> = emptyList(),
     val aiState: String = "Idle",
     val translate: wtf.mahdi.glassesconnect.ai.TranslateState = wtf.mahdi.glassesconnect.ai.TranslateState(),
+    val videoChat: wtf.mahdi.glassesconnect.ai.VideoChatState = wtf.mahdi.glassesconnect.ai.VideoChatState(),
     /** SystemSetting bytes as read from the glasses plus local edits. */
     val settings: ByteArray? = null,
     /** Group fields with unsent edits. */
@@ -145,28 +146,37 @@ class GlassesController private constructor(private val app: Application) {
     private val time = SimpleDateFormat("HH:mm:ss", Locale.US)
     /** Gemini conversations for the Gemini tab (files/ai-history.json). */
     val aiHistory = wtf.mahdi.glassesconnect.ai.AiHistory(java.io.File(app.filesDir, "ai-history.json"))
+    private val preview = wtf.mahdi.glassesconnect.stream.LivePreview(::log) { st -> _ui.update { it.copy(stream = it.stream.copy(preview = st)) } }
     private val ai = AiAssistant({ _ui.value.aiSettings },
         sendToGlasses = { packet -> session?.send(packet) },
         log = ::log,
         onState = { st -> _ui.update { it.copy(aiState = st) }; updateWakeLock() },
         onTurn = aiHistory::add)
-    private val translator = wtf.mahdi.glassesconnect.ai.LiveTranslator({ _ui.value.aiSettings },
+    private val translator: wtf.mahdi.glassesconnect.ai.LiveTranslator = wtf.mahdi.glassesconnect.ai.LiveTranslator({ _ui.value.aiSettings },
         sendToGlasses = { packet -> session?.let { it.send(packet); true } ?: false },
         log = ::log,
         onState = { st -> _ui.update { it.copy(translate = st) }; updateWakeLock() },
-        beforeStart = { ai.stop() })
+        beforeStart = { ai.stop(); videoChat.stop() })
+    private val videoChat: wtf.mahdi.glassesconnect.ai.LiveVideoChat = wtf.mahdi.glassesconnect.ai.LiveVideoChat({ _ui.value.aiSettings },
+        preview = preview,
+        audioManager = app.getSystemService(android.media.AudioManager::class.java),
+        sendToGlasses = { packet -> session?.let { it.send(packet); true } ?: false },
+        log = ::log,
+        onState = { st -> _ui.update { it.copy(videoChat = st) }; updateWakeLock() },
+        beforeStart = { ai.stop(); translator.stop() })
 
     private val wakeLock = app.getSystemService(PowerManager::class.java)
         .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "GlassesConnect:ai").apply { setReferenceCounted(false) }
 
     /**
-     * Keeps the CPU on during an AI turn or live translation (screen off): audio decode, Gemini WebSocket, playback.
-     * Translation can run for hours (glasses limit 6 h), so it gets a longer timeout.
+     * Keeps the CPU on during an AI turn, live video chat, or live translation (screen off): decode, WebSocket, playback.
+     * Translation can run for hours (glasses limit 6 h), video chat gets 60 min, single AI turn 10 min.
      */
     private fun updateWakeLock() {
         val s = _ui.value
         when {
             s.translate.active -> wakeLock.acquire(6 * 60 * 60_000L)
+            s.videoChat.active -> wakeLock.acquire(60 * 60_000L)
             s.aiState != "Idle" -> wakeLock.acquire(10 * 60_000L)
             wakeLock.isHeld -> wakeLock.release()
         }
@@ -180,6 +190,19 @@ class GlassesController private constructor(private val app: Application) {
     fun stopTranslation() = translator.stop()
     /** Saves the translation target language; applies from the next start. */
     fun setTranslateTarget(value: String) = setAiSettings(_ui.value.aiSettings.copy(translateTarget = value.trim()))
+
+    /** Live multimodal video chat (Gemini tab → Live video chat). */
+    fun startVideoChat(ip: String? = null) {
+        val chosen = ip?.takeIf { it.isNotBlank() }
+            ?: _ui.value.stream.phoneIps.firstOrNull()?.second
+            ?: wtf.mahdi.glassesconnect.stream.LivePreview.addresses().firstOrNull()?.second.orEmpty()
+        videoChat.start(chosen)
+    }
+    fun stopVideoChat() = videoChat.stop()
+    fun sendVideoChatText(text: String) = videoChat.sendText(text)
+    fun toggleVideoChatMute() = videoChat.toggleMute()
+    fun toggleVideoChatEchoGate() = videoChat.toggleEchoGate()
+    fun setVideoChatOutput(output: wtf.mahdi.glassesconnect.ai.PcmPlayer.Output) = videoChat.setOutput(output)
 
     fun log(line: String) {
         android.util.Log.i("GlassesConnect", line)
@@ -332,6 +355,7 @@ class GlassesController private constructor(private val app: Application) {
                     binder?.cancel()
                     if (generation.get() == gen) {
                         translator.onDisconnected()
+                        videoChat.onDisconnected()
                         _ui.update { it.copy(ready = false, connecting = false, state = "Disconnected") }
                         if (token != null) scheduleReconnect("socket closed")
                     }
@@ -461,6 +485,7 @@ class GlassesController private constructor(private val app: Application) {
         synchronized(thumbQueue) { thumbQueue.clear(); thumbCurrent = null }
         _ui.update { it.copy(downloading = null, thumbQueue = 0) }
         translator.onDisconnected()
+        videoChat.onDisconnected()
         session?.close(); session = null
         link?.close(); link = null
         _ui.update { it.copy(ready = false, connecting = false, state = "Disconnected") }
@@ -518,8 +543,6 @@ class GlassesController private constructor(private val app: Application) {
         s.send(GlassesCommands.liveStart(st.url.trim(), st.resolution, st.fps, st.mode))
     }
 
-    private val preview = wtf.mahdi.glassesconnect.stream.LivePreview(::log) { st -> _ui.update { it.copy(stream = it.stream.copy(preview = st)) } }
-
     /** Starts the phone RTMP receiver (port 1935) and lists phone IPs for the URL. */
     fun previewStart() { preview.start(); previewRefreshIps() }
     fun previewStop() = preview.stop()
@@ -559,14 +582,20 @@ class GlassesController private constructor(private val app: Application) {
         when (event) {
             is GlassesEvents.WifiResult -> _ui.update { it.copy(stream = it.stream.copy(wifi = event.summary.removePrefix("Wi-Fi result "))) }
             is GlassesEvents.LiveModes -> _ui.update { it.copy(stream = it.stream.copy(modes = "supported ${event.supported}, current ${event.current}")) }
-            is GlassesEvents.LiveStatus -> _ui.update { it.copy(stream = it.stream.copy(status = event.summary)) }
+            is GlassesEvents.LiveStatus -> {
+                _ui.update { it.copy(stream = it.stream.copy(status = event.summary)) }
+                videoChat.onLiveStatus(event.code, event.summary)
+            }
             else -> Unit
         }
         if (event is GlassesEvents.AivsWakeUp || event is GlassesEvents.AivsInstructions) closeVoiceCapture()
         if (event is GlassesEvents.AivsWakeUp) {
             // Untested: the official app blocks XiaoAi wake-up during translation (GlassesDeviceProxy.java:266).
-            if (translator.active) { log("AI wake ignored: live translation running"); session?.send(GlassesCommands.aivsStopCapture()) }
-            else ai.onWake(event.cmd)
+            when {
+                translator.active -> { log("AI wake ignored: live translation running"); session?.send(GlassesCommands.aivsStopCapture()) }
+                videoChat.active -> { log("AI wake ignored: live video chat running"); session?.send(GlassesCommands.aivsStopCapture()) }
+                else -> ai.onWake(event.cmd)
+            }
         }
         if (event is GlassesEvents.RecordResponse) translator.onRecordResponse(event.code, event.reason)
         if (event is GlassesEvents.AivsInstructions && 3 in event.resultTypes) ai.onStopCapture()

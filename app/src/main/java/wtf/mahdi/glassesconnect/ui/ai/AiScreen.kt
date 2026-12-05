@@ -49,6 +49,7 @@ import kotlinx.coroutines.flow.stateIn
 import wtf.mahdi.glassesconnect.GlassesController
 import wtf.mahdi.glassesconnect.R
 import wtf.mahdi.glassesconnect.ai.AiTurn
+import wtf.mahdi.glassesconnect.ai.VideoChatState
 import wtf.mahdi.glassesconnect.ui.CollectMessages
 import wtf.mahdi.glassesconnect.ui.ControllerViewModel
 import wtf.mahdi.glassesconnect.ui.LocalController
@@ -60,6 +61,7 @@ import wtf.mahdi.glassesconnect.ui.components.Pill
 import wtf.mahdi.glassesconnect.ui.components.Tone
 import wtf.mahdi.glassesconnect.ui.components.XButton
 import wtf.mahdi.glassesconnect.ui.components.XCard
+import wtf.mahdi.glassesconnect.ui.components.XIcon
 import wtf.mahdi.glassesconnect.ui.theme.Xiao
 import java.io.File
 import java.text.SimpleDateFormat
@@ -89,6 +91,9 @@ class AiViewModel(c: GlassesController) : ControllerViewModel(c) {
     fun startTranslation() = c.startTranslation()
     fun stopTranslation() = c.stopTranslation()
     fun setTranslateTarget(value: String) = c.setTranslateTarget(value)
+
+    val videoChat: StateFlow<VideoChatState> = derive { it.videoChat }
+    fun stopVideoChat() = c.stopVideoChat()
 }
 
 @Composable
@@ -99,6 +104,7 @@ fun AiScreen() {
     val st by vm.state.collectAsStateWithLifecycle()
     val sessions by vm.sessions.collectAsStateWithLifecycle()
     val translate by vm.translate.collectAsStateWithLifecycle()
+    val videoChat by vm.videoChat.collectAsStateWithLifecycle()
     val nav = LocalNav.current
 
     Column(Modifier.fillMaxSize()) {
@@ -108,6 +114,9 @@ fun AiScreen() {
             item(key = "status") { StatusCard(st, onStop = vm::stop, onSetup = { nav.go(Route.AiSettings) }) }
             item(key = "translate") {
                 TranslateCard(translate, onStart = vm::startTranslation, onStop = vm::stopTranslation, onTarget = vm::setTranslateTarget)
+            }
+            item(key = "video_chat") {
+                VideoChatCard(videoChat, onOpen = { nav.go(Route.VideoChat) }, onStop = vm::stopVideoChat)
             }
             if (sessions.isEmpty()) item(key = "empty") {
                 Text("Conversations show up here: what you asked, what Gemini answered and the photos it looked at.",
@@ -143,6 +152,30 @@ private fun StatusCard(st: AiState, onStop: () -> Unit, onSetup: () -> Unit) {
                 st.phase != "Idle" -> XButton("Stop", onStop, icon = R.drawable.ic_stop_fill, tone = Tone.Stop)
             }
         }
+    }
+}
+
+@Composable
+private fun VideoChatCard(st: VideoChatState, onOpen: () -> Unit, onStop: () -> Unit) {
+    val c = Xiao.colors
+    val (title, hint) = when (st.phase) {
+        VideoChatState.Phase.Starting -> "Starting video chat" to "Connecting to glasses camera and Gemini"
+        VideoChatState.Phase.WaitingVideo -> "Waiting for video" to "Receiver listening on :1935"
+        VideoChatState.Phase.Live -> "Live video chat" to "Streaming 1 FPS to Gemini · ${st.framesSent} frames"
+        VideoChatState.Phase.Reconnecting -> "Reconnecting" to "Gemini connection dropped; reconnecting"
+        VideoChatState.Phase.Idle -> "Live video chat" to "Hands-free live camera + voice conversation with Gemini."
+    }
+    XCard(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpen)) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            XIcon(if (st.active) R.drawable.ic_videocam_fill else R.drawable.ic_videocam, tint = if (st.active) c.accent else c.muted)
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(hint, style = MaterialTheme.typography.bodySmall, color = c.muted)
+            }
+            if (st.active) XButton("Stop", onStop, icon = R.drawable.ic_stop_fill, tone = Tone.Stop)
+            else XButton("Open", onOpen)
+        }
+        st.error?.let { Text(it, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp), style = MaterialTheme.typography.bodySmall, color = c.rec) }
     }
 }
 
