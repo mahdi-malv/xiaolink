@@ -46,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
@@ -81,7 +82,7 @@ fun AppBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable Row
         Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 56.dp).padding(start = if (onBack != null) 6.dp else 20.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (onBack != null) IconBtn(R.drawable.ic_arrow_back, "Back", onBack)
+        if (onBack != null) IconBtn(R.drawable.ic_arrow_back, stringResource(R.string.common_back), onBack)
         Text(
             title, Modifier.weight(1f).padding(start = if (onBack != null) 4.dp else 0.dp),
             style = if (onBack != null) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,
@@ -327,10 +328,13 @@ fun ChoiceSheet(title: String, options: List<Pair<Long, String>>, selected: Long
         }
     }
 
-/** "Video duration (override)" -> ("Video duration", "override"). */
+/** "Video duration (override)" -> ("Video duration", "override"); also supports Chinese "（...）". */
 fun splitNote(label: String): Pair<String, String?> {
     val i = label.indexOf(" (")
-    return if (i > 0 && label.endsWith(")")) label.substring(0, i) to label.substring(i + 2, label.length - 1) else label to null
+    if (i > 0 && label.endsWith(")")) return label.substring(0, i) to label.substring(i + 2, label.length - 1)
+    val j = label.indexOf("（")
+    if (j > 0 && label.endsWith("）")) return label.substring(0, j) to label.substring(j + 1, label.length - 1)
+    return label to null
 }
 
 /** Standard vertical screen padding + spacing for scrolling content. */

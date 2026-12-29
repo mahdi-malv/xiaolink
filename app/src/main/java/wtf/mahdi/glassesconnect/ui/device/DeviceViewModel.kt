@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import androidx.lifecycle.viewModelScope
 import wtf.mahdi.glassesconnect.GlassesController
+import wtf.mahdi.glassesconnect.R
 import wtf.mahdi.glassesconnect.UiState
 import wtf.mahdi.glassesconnect.protocol.GlassesCommands
 import wtf.mahdi.glassesconnect.ui.ControllerViewModel
@@ -31,20 +32,20 @@ class DeviceViewModel(c: GlassesController, private val gallery: PhoneGallery) :
     fun connect() = c.connect()
 
     fun photo() {
-        if (!c.ui.value.ready) return message("Connect the glasses first")
-        if (c.ui.value.recordingSince != null) return message("Stop the video first")
-        if (GlassesCommands.misDid.isEmpty()) message("Press the glasses button once so the app learns the camera id")
+        if (!c.ui.value.ready) return message(c.str(R.string.common_connect_first))
+        if (c.ui.value.recordingSince != null) return message(c.str(R.string.msg_stop_video_first))
+        if (GlassesCommands.misDid.isEmpty()) message(c.str(R.string.msg_press_button_for_id))
         c.send(command("take_photo"))
     }
 
     /** MIoT toggle-record: the same command starts and stops; state comes back as cameraStatus 5. */
     fun video() {
-        if (!c.ui.value.ready) return message("Connect the glasses first")
+        if (!c.ui.value.ready) return message(c.str(R.string.common_connect_first))
         c.send(command("toggle_record"))
     }
 
     fun sync() {
-        if (!c.ui.value.ready) return message("Connect the glasses first")
+        if (!c.ui.value.ready) return message(c.str(R.string.common_connect_first))
         c.syncGallery()
     }
 

@@ -53,6 +53,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -101,9 +102,10 @@ fun ViewerScreen(startKey: String) {
     val item = items.getOrNull(pager.currentPage)
     LaunchedEffect(pager.currentPage) { zoomed = false }
 
+    val noAppMsg = stringResource(R.string.msg_no_app_open)
     Column(Modifier.fillMaxSize().background(Color.Black)) {
         Row(Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 56.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconBtn(R.drawable.ic_close, "Close", nav::back, tint = Color.White)
+            IconBtn(R.drawable.ic_close, stringResource(R.string.common_close), nav::back, tint = Color.White)
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (item != null) {
                     Text(SimpleDateFormat("EEE d MMM, HH:mm", Locale.getDefault()).format(Date(item.takenAt)),
@@ -111,10 +113,10 @@ fun ViewerScreen(startKey: String) {
                     Text(meta(item), color = Color.White.copy(alpha = 0.6f), style = MaterialTheme.typography.bodySmall)
                 }
             }
-            IconBtn(R.drawable.ic_info, "Details", { item?.let { snack(details(it)) } }, tint = Color.White)
+            IconBtn(R.drawable.ic_info, stringResource(R.string.viewer_details), { item?.let { snack(details(it)) } }, tint = Color.White)
         }
         if (items.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Text("Nothing to show", color = Color.White.copy(alpha = 0.7f))
+            Text(stringResource(R.string.viewer_empty), color = Color.White.copy(alpha = 0.7f))
         } else HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), key = { items[it].key }, userScrollEnabled = !zoomed) { page ->
             val active = page == pager.currentPage
             Page(items[page], active = active) { if (active) zoomed = it }
@@ -126,23 +128,23 @@ fun ViewerScreen(startKey: String) {
         }
         Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
             val phone = item as? GalleryItem.Phone
-            ViewerAction("Share", R.drawable.ic_share, enabled = phone != null) {
+            ViewerAction(stringResource(R.string.common_share), R.drawable.ic_share, enabled = phone != null) {
                 phone?.let {
                     val send = Intent(Intent.ACTION_SEND).setType(if (it.isVideo) "video/*" else "image/*")
                         .putExtra(Intent.EXTRA_STREAM, it.uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     context.startActivity(Intent.createChooser(send, null))
                 }
             }
-            ViewerAction("Ask Gemini", R.drawable.ic_auto_awesome, enabled = phone != null && !phone.isVideo, tint = Color(0xFF8FE3EE)) {
+            ViewerAction(stringResource(R.string.viewer_ask_gemini), R.drawable.ic_auto_awesome, enabled = phone != null && !phone.isVideo, tint = Color(0xFF8FE3EE)) {
                 vm.resetAnswer(); asking = true
             }
-            ViewerAction("Crop", R.drawable.ic_crop, enabled = phone != null && !crop.busy) { cropping = true }
-            ViewerAction("Open", R.drawable.ic_photo_library, enabled = phone != null) {
+            ViewerAction(stringResource(R.string.viewer_crop), R.drawable.ic_crop, enabled = phone != null && !crop.busy) { cropping = true }
+            ViewerAction(stringResource(R.string.common_open), R.drawable.ic_photo_library, enabled = phone != null) {
                 phone?.let {
                     runCatching {
                         context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(it.uri, if (it.isVideo) "video/*" else "image/*")
                             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
-                    }.onFailure { snack("No app can open this file") }
+                    }.onFailure { snack(noAppMsg) }
                 }
             }
         }
@@ -150,10 +152,10 @@ fun ViewerScreen(startKey: String) {
     val phone = item as? GalleryItem.Phone
     if (asking && phone != null) AskSheet(vm, phone) { asking = false }
     if (cropping && phone != null) CropSheet(
-        "Crop ${if (phone.isVideo) "video" else "photo"}", initial = CropSpec(1.5f), action = "Save cropped copy",
+        stringResource(if (phone.isVideo) R.string.viewer_crop_video else R.string.viewer_crop_photo), initial = CropSpec(1.5f), action = stringResource(R.string.viewer_crop_save),
         onApply = { spec -> spec?.let { vm.crop(phone, it) }; cropping = false }, onDismiss = { cropping = false },
         model = phone.uri, width = phone.width, height = phone.height,
-        note = if (phone.isVideo) "The video is re-encoded. This takes about as long as the video plays." else null,
+        note = if (phone.isVideo) stringResource(R.string.viewer_crop_video_note) else null,
     )
 }
 
@@ -168,7 +170,7 @@ private fun Page(item: GalleryItem, active: Boolean, onZoom: (Boolean) -> Unit) 
             }
             is GalleryItem.Glasses -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 if (item.thumb != null) AsyncImage(File(item.thumb), null, Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth)
-                Text("Still on the glasses. This is a small preview;\nSync copies the full file to this phone.",
+                Text(stringResource(R.string.viewer_still_on_glasses),
                     color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
             }
         }
@@ -253,22 +255,23 @@ private fun androidx.compose.foundation.layout.RowScope.ViewerAction(label: Stri
 @Composable
 private fun AskSheet(vm: ViewerViewModel, item: GalleryItem.Phone, onDismiss: () -> Unit) {
     val c = Xiao.colors
-    var question by rememberSaveable { mutableStateOf("What is in this photo?") }
+    val defaultQ = stringResource(R.string.viewer_ask_default_question)
+    var question by rememberSaveable { mutableStateOf(defaultQ) }
     val answer by vm.answer.collectAsStateWithLifecycle()
-    XSheet(onDismiss, "Ask Gemini about this photo") {
-        if (!vm.hasKey) Text("Add a Gemini API key on the Gemini tab first.", color = c.rec, style = MaterialTheme.typography.bodyMedium)
-        XTextField(question, { question = it }, "Question")
+    XSheet(onDismiss, stringResource(R.string.viewer_ask_title)) {
+        if (!vm.hasKey) Text(stringResource(R.string.viewer_ask_need_key), color = c.rec, style = MaterialTheme.typography.bodyMedium)
+        XTextField(question, { question = it }, stringResource(R.string.viewer_ask_question_label))
         when (val a = answer) {
             ViewerViewModel.Answer.Busy -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 CircularProgressIndicator(Modifier.size(20.dp), color = c.accent, strokeWidth = 2.dp)
-                Text("Asking Gemini…", color = c.muted)
+                Text(stringResource(R.string.viewer_asking), color = c.muted)
             }
             is ViewerViewModel.Answer.Text -> Text(a.text, Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.surface2).padding(14.dp),
                 style = MaterialTheme.typography.bodyLarge)
             is ViewerViewModel.Answer.Error -> Text(a.text, color = c.rec, style = MaterialTheme.typography.bodyMedium)
             ViewerViewModel.Answer.Idle -> Unit
         }
-        XButton("Ask", { vm.ask(item, question) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_auto_awesome,
+        XButton(stringResource(R.string.viewer_ask_btn), { vm.ask(item, question) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_auto_awesome,
             enabled = vm.hasKey && answer != ViewerViewModel.Answer.Busy, big = true)
     }
 }
@@ -285,10 +288,14 @@ private fun LightStatusBarIcons() {
     }
 }
 
-private fun meta(item: GalleryItem) = when (item) {
-    is GalleryItem.Phone -> listOfNotNull(if (item.isVideo) "Video" else "Photo",
-        if (item.width > 0) "${item.width} × ${item.height}" else null, item.durationMs?.let(::formatDuration)).joinToString(" · ")
-    is GalleryItem.Glasses -> (if (item.isVideo) "Video" else "Photo") + " · on the glasses"
+@Composable
+private fun meta(item: GalleryItem): String {
+    val kind = stringResource(if (item.isVideo) R.string.common_video else R.string.common_photo)
+    return when (item) {
+        is GalleryItem.Phone -> listOfNotNull(kind,
+            if (item.width > 0) "${item.width} × ${item.height}" else null, item.durationMs?.let(::formatDuration)).joinToString(" · ")
+        is GalleryItem.Glasses -> stringResource(R.string.viewer_on_glasses_suffix, kind)
+    }
 }
 
 private fun details(item: GalleryItem) = when (item) {

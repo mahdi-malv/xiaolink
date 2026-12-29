@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -79,12 +80,12 @@ class StreamViewModel(c: GlassesController) : ControllerViewModel(c) {
         streaming = !streaming
     }
 
-    private fun ready() = c.ui.value.ready.also { if (!it) message("Connect the glasses first") }
+    private fun ready() = c.ui.value.ready.also { if (!it) message(c.str(R.string.common_connect_first)) }
 }
 
 private val resolutions = listOf(1 to "480p", 2 to "720p", 3 to "1080p")
 private val fpsOptions = listOf(15, 24, 25, 30)
-private val modes = listOf(1 to "Auto", 2 to "Frame rate", 3 to "Quality")
+private val modes = listOf(1 to R.string.stream_mode_auto, 2 to R.string.stream_mode_fps, 3 to R.string.stream_mode_quality)
 
 @Composable
 fun StreamScreen() {
@@ -99,42 +100,42 @@ fun StreamScreen() {
     var wifiSheet by rememberSaveable { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize()) {
-        AppBar("Live stream", onBack = nav::back) { IconBtn(R.drawable.ic_refresh, "Query stream modes", vm::query) }
+        AppBar(stringResource(R.string.stream_title), onBack = nav::back) { IconBtn(R.drawable.ic_refresh, stringResource(R.string.stream_query_cd), vm::query) }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp).navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Preview(st, onSurface = vm::surface)
-            Segmented(listOf("This phone", "RTMP server"), if (p.listening) 0 else 1, { vm.usePhone(it == 0) })
+            Segmented(listOf(stringResource(R.string.stream_this_phone), stringResource(R.string.stream_rtmp_server)), if (p.listening) 0 else 1, { vm.usePhone(it == 0) })
             if (p.listening) {
-                if (st.phoneIps.isEmpty()) Text("No network address. Join Wi-Fi or turn on the hotspot.", style = MaterialTheme.typography.bodySmall, color = c.muted)
+                if (st.phoneIps.isEmpty()) Text(stringResource(R.string.stream_no_ip), style = MaterialTheme.typography.bodySmall, color = c.muted)
                 else Row(Modifier.horizontalScroll(rememberScrollState())) {
                     val selected = st.phoneIps.indexOfFirst { st.url.contains(it.second) }
                     ChipRow(st.phoneIps.map { "${it.second} · ${it.first}" }, selected) { vm.useIp(st.phoneIps[it].second) }
                 }
             }
-            XTextField(st.url, { v -> vm.edit { it.copy(url = v) } }, "Stream URL", mono = true, placeholder = "rtmp://192.168.1.10:1935/live/test")
-            Option("Resolution") { Segmented(resolutions.map { it.second }, resolutions.indexOfFirst { it.first == st.resolution }, { i -> vm.edit { it.copy(resolution = resolutions[i].first) } }) }
-            Option("Frame rate") { Segmented(fpsOptions.map { "$it fps" }, fpsOptions.indexOf(st.fps), { i -> vm.edit { it.copy(fps = fpsOptions[i]) } }) }
-            Option("Priority") { Segmented(modes.map { it.second }, modes.indexOfFirst { it.first == st.mode }, { i -> vm.edit { it.copy(mode = modes[i].first) } }) }
+            XTextField(st.url, { v -> vm.edit { it.copy(url = v) } }, stringResource(R.string.stream_url_label), mono = true, placeholder = "rtmp://192.168.1.10:1935/live/test")
+            Option(stringResource(R.string.stream_resolution)) { Segmented(resolutions.map { it.second }, resolutions.indexOfFirst { it.first == st.resolution }, { i -> vm.edit { it.copy(resolution = resolutions[i].first) } }) }
+            Option(stringResource(R.string.stream_fps)) { Segmented(fpsOptions.map { "$it fps" }, fpsOptions.indexOf(st.fps), { i -> vm.edit { it.copy(fps = fpsOptions[i]) } }) }
+            Option(stringResource(R.string.stream_priority)) { Segmented(modes.map { stringResource(it.second) }, modes.indexOfFirst { it.first == st.mode }, { i -> vm.edit { it.copy(mode = modes[i].first) } }) }
             ListGroup {
-                row { ListRow("Glasses Wi-Fi", st.ssid.ifEmpty { "Not sent yet" } + if (st.wifi.isNotEmpty()) " · ${st.wifi}" else "", R.drawable.ic_wifi, onClick = { wifiSheet = true }) }
+                row { ListRow(stringResource(R.string.vchat_glasses_wifi), st.ssid.ifEmpty { stringResource(R.string.stream_wifi_not_sent) } + if (st.wifi.isNotEmpty()) " · ${st.wifi}" else "", R.drawable.ic_wifi, onClick = { wifiSheet = true }) }
             }
-            XButton(if (vm.streaming) "Stop stream" else "Start stream", vm::toggle, Modifier.fillMaxWidth(),
+            XButton(stringResource(if (vm.streaming) R.string.stream_stop else R.string.stream_start), vm::toggle, Modifier.fillMaxWidth(),
                 icon = if (vm.streaming) R.drawable.ic_stop_fill else R.drawable.ic_sensors_fill, tone = if (vm.streaming) Tone.Stop else Tone.Accent,
                 enabled = ui.ready && (vm.streaming || st.url.isNotBlank()), big = true)
             if (st.status.isNotEmpty()) Text(st.status, style = MaterialTheme.typography.bodySmall, color = c.muted)
-            if (st.modes.isNotEmpty()) Text("Modes: ${st.modes} (1 Wi-Fi, 2 wired, 4 Bluetooth)", style = MaterialTheme.typography.bodySmall, color = c.muted)
+            if (st.modes.isNotEmpty()) Text(stringResource(R.string.stream_modes_fmt, st.modes), style = MaterialTheme.typography.bodySmall, color = c.muted)
             p.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = c.rec) }
         }
     }
-    if (wifiSheet) XSheet({ wifiSheet = false }, "Glasses Wi-Fi") {
-        Text("The glasses join this network to push the stream. Use the same network as the receiver, or the phone hotspot.",
+    if (wifiSheet) XSheet({ wifiSheet = false }, stringResource(R.string.vchat_glasses_wifi)) {
+        Text(stringResource(R.string.stream_wifi_desc),
             style = MaterialTheme.typography.bodySmall, color = c.muted)
-        XTextField(st.ssid, { v -> vm.edit { it.copy(ssid = v) } }, "Network name")
-        XTextField(st.password, { v -> vm.edit { it.copy(password = v) } }, "Password (empty = open)", password = true)
+        XTextField(st.ssid, { v -> vm.edit { it.copy(ssid = v) } }, stringResource(R.string.wifi_ssid_label))
+        XTextField(st.password, { v -> vm.edit { it.copy(password = v) } }, stringResource(R.string.wifi_password_label), password = true)
         if (st.wifi.isNotEmpty()) Text(st.wifi, style = MaterialTheme.typography.bodySmall, color = c.muted)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            XButton("Send to glasses", vm::sendWifi, Modifier.weight(1f))
-            XButton("Saved list", vm::wifiList, tone = Tone.Ghost)
+            XButton(stringResource(R.string.wifi_send_btn), vm::sendWifi, Modifier.weight(1f))
+            XButton(stringResource(R.string.wifi_saved_list), vm::wifiList, tone = Tone.Ghost)
         }
     }
 }
@@ -165,14 +166,14 @@ private fun Preview(st: StreamState, onSurface: (android.view.Surface?) -> Unit)
             },
             modifier = Modifier.fillMaxSize(),
         )
-        if (p.client != null) Text("LIVE", Modifier.padding(10.dp).clip(RoundedCornerShape(6.dp)).background(Xiao.colors.rec).padding(horizontal = 8.dp, vertical = 3.dp),
+        if (p.client != null) Text(stringResource(R.string.vchat_live_badge), Modifier.padding(10.dp).clip(RoundedCornerShape(6.dp)).background(Xiao.colors.rec).padding(horizontal = 8.dp, vertical = 3.dp),
             color = Color.White, style = MaterialTheme.typography.labelSmall)
         val stats = listOfNotNull(p.codec, if (p.width > 0) "${p.width}×${p.height}" else null,
             if (p.client != null) "${p.fps} fps · ${p.kbps} kbps" else null).joinToString(" · ")
         if (stats.isNotEmpty()) Text(stats, Modifier.align(Alignment.BottomStart).padding(10.dp), color = Color.White,
             fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
         if (p.client == null) Text(
-            if (p.listening) "Receiver on :1935. Waiting for the glasses…" else "Choose This phone to preview here",
+            stringResource(if (p.listening) R.string.stream_preview_waiting else R.string.stream_preview_idle),
             Modifier.align(Alignment.Center).padding(24.dp), color = Color.White.copy(alpha = 0.7f),
             style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
         )

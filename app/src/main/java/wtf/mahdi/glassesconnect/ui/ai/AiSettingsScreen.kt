@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -57,8 +58,8 @@ class AiSettingsViewModel(c: GlassesController) : ControllerViewModel(c) {
     val turns: StateFlow<Int> = c.aiHistory.turns.map { it.size }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), c.aiHistory.turns.value.size)
 
-    fun save(s: AiSettings) { c.setAiSettings(s); message("Saved. Applies from the next wake-up") }
-    fun clearHistory() { c.aiHistory.clear(); message("History cleared") }
+    fun save(s: AiSettings) { c.setAiSettings(s); message(c.str(R.string.msg_ai_saved)) }
+    fun clearHistory() { c.aiHistory.clear(); message(c.str(R.string.msg_history_cleared)) }
 }
 
 @Composable
@@ -82,48 +83,48 @@ fun AiSettingsScreen() {
     val draft = AiSettings(key, live, vision, voice, language, instructions)
 
     Column(Modifier.fillMaxSize()) {
-        AppBar("Gemini settings", onBack = nav::back)
+        AppBar(stringResource(R.string.ai_set_title), onBack = nav::back)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).imePadding().padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SectionLabel("Account")
-            XTextField(key, { key = it }, "API key", mono = true, password = true)
-            Text("From aistudio.google.com. Stored on this phone only; sent only to Google.",
+            SectionLabel(stringResource(R.string.ai_set_sec_account))
+            XTextField(key, { key = it }, stringResource(R.string.ai_set_api_key), mono = true, password = true)
+            Text(stringResource(R.string.ai_set_api_hint),
                 Modifier.padding(horizontal = 6.dp), style = MaterialTheme.typography.bodySmall, color = c.muted)
 
-            SectionLabel("Models")
-            XTextField(live, { live = it }, "Live model (voice)", mono = true, placeholder = BuildConfig.GEMINI_MODEL)
-            XTextField(vision, { vision = it }, "Photo model", mono = true, placeholder = BuildConfig.GEMINI_VISION_MODEL)
-            Text("Leave empty for the default. The photo model answers questions about what the glasses camera sees.",
+            SectionLabel(stringResource(R.string.ai_set_sec_models))
+            XTextField(live, { live = it }, stringResource(R.string.ai_set_live_model), mono = true, placeholder = BuildConfig.GEMINI_MODEL)
+            XTextField(vision, { vision = it }, stringResource(R.string.ai_set_photo_model), mono = true, placeholder = BuildConfig.GEMINI_VISION_MODEL)
+            Text(stringResource(R.string.ai_set_models_hint),
                 Modifier.padding(horizontal = 6.dp), style = MaterialTheme.typography.bodySmall, color = c.muted)
 
-            SectionLabel("Answers")
+            SectionLabel(stringResource(R.string.ai_set_sec_answers))
             ListGroup {
-                row { ListRow("Voice", null, R.drawable.ic_record_voice_over, value = voice.ifBlank { "Default" }, onClick = { pickVoice = true }) }
+                row { ListRow(stringResource(R.string.ai_set_voice), null, R.drawable.ic_record_voice_over, value = voice.ifBlank { stringResource(R.string.common_default) }, onClick = { pickVoice = true }) }
             }
-            XTextField(language, { language = it }, "Answer language", placeholder = "Same as the question")
-            XTextField(instructions, { instructions = it }, "Custom instructions", minLines = 4,
-                placeholder = "e.g. Keep answers to one sentence. I am vegetarian.")
-            Text("Added to the built-in instructions, which handle the camera tools.",
+            XTextField(language, { language = it }, stringResource(R.string.ai_set_language), placeholder = stringResource(R.string.ai_set_language_ph))
+            XTextField(instructions, { instructions = it }, stringResource(R.string.ai_set_instructions), minLines = 4,
+                placeholder = stringResource(R.string.ai_set_instructions_ph))
+            Text(stringResource(R.string.ai_set_instructions_hint),
                 Modifier.padding(horizontal = 6.dp), style = MaterialTheme.typography.bodySmall, color = c.muted)
 
-            XButton("Save", { vm.save(draft) }, Modifier.fillMaxWidth().padding(top = 4.dp), enabled = draft != saved, big = true)
+            XButton(stringResource(R.string.common_save), { vm.save(draft) }, Modifier.fillMaxWidth().padding(top = 4.dp), enabled = draft != saved, big = true)
 
-            SectionLabel("History")
+            SectionLabel(stringResource(R.string.ai_set_sec_history))
             ListGroup {
-                row { ListRow("Clear history", "$turns of ${wtf.mahdi.glassesconnect.ai.AiHistory.MAX} turns stored on this phone",
+                row { ListRow(stringResource(R.string.ai_set_clear_history), stringResource(R.string.ai_set_clear_sub, turns, wtf.mahdi.glassesconnect.ai.AiHistory.MAX),
                     R.drawable.ic_delete_sweep, enabled = turns > 0, onClick = { confirmClear = true }) }
             }
         }
     }
     if (pickVoice) VoiceSheet(voice, onPick = { voice = it; pickVoice = false }, onDismiss = { pickVoice = false })
-    if (confirmClear) XSheet({ confirmClear = false }, "Clear history?") {
-        Text("Deletes all $turns turns and their photos from this phone.", style = MaterialTheme.typography.bodyMedium, color = c.muted)
-        XButton("Clear history", { vm.clearHistory(); confirmClear = false }, Modifier.fillMaxWidth(), tone = Tone.Stop, big = true)
+    if (confirmClear) XSheet({ confirmClear = false }, stringResource(R.string.ai_set_clear_confirm_title)) {
+        Text(stringResource(R.string.ai_set_clear_confirm_body, turns), style = MaterialTheme.typography.bodyMedium, color = c.muted)
+        XButton(stringResource(R.string.ai_set_clear_history), { vm.clearHistory(); confirmClear = false }, Modifier.fillMaxWidth(), tone = Tone.Stop, big = true)
     }
 }
 
 @Composable
-private fun VoiceSheet(selected: String, onPick: (String) -> Unit, onDismiss: () -> Unit) = XSheet(onDismiss, "Voice") {
+private fun VoiceSheet(selected: String, onPick: (String) -> Unit, onDismiss: () -> Unit) = XSheet(onDismiss, stringResource(R.string.ai_set_voice)) {
     val c = Xiao.colors
     LazyColumn(Modifier.heightIn(max = 480.dp)) {
         items(listOf("") + AiSettings.VOICES) { v ->
@@ -133,7 +134,7 @@ private fun VoiceSheet(selected: String, onPick: (String) -> Unit, onDismiss: ()
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 XIcon(if (on) R.drawable.ic_radio_button_checked_fill else R.drawable.ic_radio_button_unchecked, tint = if (on) c.accent else c.muted)
-                Text(v.ifBlank { "Default" }, style = MaterialTheme.typography.bodyLarge)
+                Text(v.ifBlank { stringResource(R.string.common_default) }, style = MaterialTheme.typography.bodyLarge)
             }
         }
     }

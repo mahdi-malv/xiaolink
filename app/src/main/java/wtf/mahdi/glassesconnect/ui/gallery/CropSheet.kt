@@ -23,6 +23,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import wtf.mahdi.glassesconnect.CropSpec
@@ -63,15 +64,21 @@ fun CropSheet(
     val h = if (width > 0 && height > 0) height else GLASSES_H
     val active = toggle == null || on
     XSheet(onDismiss, title) {
-        if (toggle != null) ListGroup { row { SwitchRow(toggle, if (on) spec.label else "Off", on) { on = it } } }
+        if (toggle != null) ListGroup { row { SwitchRow(toggle, if (on) spec.label else stringResource(R.string.common_off), on) { on = it } } }
         CropPreview(model, w, h, spec.takeIf { active })
-        Text("Zoom", style = MaterialTheme.typography.labelLarge, color = c.muted)
+        Text(stringResource(R.string.crop_zoom), style = MaterialTheme.typography.labelLarge, color = c.muted)
         ChipRow(CropSpec.zooms.map(CropSpec::zoomLabel), CropSpec.zooms.indexOf(spec.zoom)) { spec = spec.copy(zoom = CropSpec.zooms[it]) }
-        Text("Shape", style = MaterialTheme.typography.labelLarge, color = c.muted)
-        ChipRow(CropSpec.Aspect.entries.map { it.label }, spec.aspect.ordinal) { spec = spec.copy(aspect = CropSpec.Aspect.entries[it]) }
+        Text(stringResource(R.string.crop_shape), style = MaterialTheme.typography.labelLarge, color = c.muted)
+        ChipRow(CropSpec.Aspect.entries.map { if (it == CropSpec.Aspect.Original) stringResource(R.string.crop_aspect_original) else it.label }, spec.aspect.ordinal) { spec = spec.copy(aspect = CropSpec.Aspect.entries[it]) }
         val r = spec.rect(w, h)
-        Text(if (spec.isNone) "Pick a zoom or a shape." else "Output ${r[2]} × ${r[3]} px" + if (width <= 0) " (from a ${w} × $h photo)" else "",
-            style = MaterialTheme.typography.bodySmall, color = c.muted)
+        Text(
+            when {
+                spec.isNone -> stringResource(R.string.crop_pick_hint)
+                width <= 0 -> stringResource(R.string.crop_output_from_fmt, r[2], r[3], w, h)
+                else -> stringResource(R.string.crop_output_fmt, r[2], r[3])
+            },
+            style = MaterialTheme.typography.bodySmall, color = c.muted,
+        )
         if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = c.warn)
         XButton(action, { onApply(if (active) spec.takeUnless { it.isNone } else null) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_crop,
             enabled = !active || !spec.isNone, big = true)

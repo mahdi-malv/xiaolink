@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -45,9 +46,9 @@ class MoreViewModel(c: GlassesController) : ControllerViewModel(c) {
     }
     fun setCropOnSync(spec: CropSpec?) {
         c.setCropOnSync(spec)
-        message(if (spec == null) "Crop on sync is off" else "New synced media gets a ${spec.label} copy")
+        message(if (spec == null) c.str(R.string.msg_crop_off) else c.str(R.string.msg_crop_on, spec.label))
     }
-    fun toggleConnection() = if (state.value.ready || state.value.connecting) { c.disconnect(); message("Disconnected") } else c.connect()
+    fun toggleConnection() = if (state.value.ready || state.value.connecting) { c.disconnect(); message(c.str(R.string.common_disconnected)) } else c.connect()
 }
 
 @Composable
@@ -60,43 +61,46 @@ fun MoreScreen() {
     var cropSheet by rememberSaveable { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize()) {
-        AppBar("More")
+        AppBar(stringResource(R.string.more_title))
         Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SectionLabel("Glasses")
+            SectionLabel(stringResource(R.string.more_sec_glasses))
             ListGroup {
-                row { ListRow("Glasses settings", "Camera, AI, audio, light", R.drawable.ic_tune, onClick = { nav.go(Route.Settings) }) }
-                row { ListRow("Live stream", "RTMP push, phone preview, Wi-Fi", R.drawable.ic_sensors, onClick = { nav.go(Route.Stream) }) }
+                row { ListRow(stringResource(R.string.more_glasses_settings), stringResource(R.string.more_glasses_settings_sub), R.drawable.ic_tune, onClick = { nav.go(Route.Settings) }) }
+                row { ListRow(stringResource(R.string.more_live_stream), stringResource(R.string.more_live_stream_sub), R.drawable.ic_sensors, onClick = { nav.go(Route.Stream) }) }
             }
-            SectionLabel("App")
+            SectionLabel(stringResource(R.string.more_sec_app))
             ListGroup {
                 row {
-                    ListRow("Connection", if (st.signedIn) "Xiaomi account ${st.user}" else if (st.hasToken) "Key saved" else "Not set up",
+                    ListRow(stringResource(R.string.more_connection),
+                        if (st.signedIn) stringResource(R.string.more_mi_account, st.user)
+                        else if (st.hasToken) stringResource(R.string.more_key_saved)
+                        else stringResource(R.string.more_not_setup),
                         R.drawable.ic_link, onClick = { nav.go(Route.Onboarding()) })
                 }
                 row {
-                    ListRow(if (st.ready || st.connecting) "Disconnect" else "Connect", st.state, R.drawable.ic_bluetooth,
+                    ListRow(stringResource(if (st.ready || st.connecting) R.string.common_disconnect else R.string.common_connect), st.state, R.drawable.ic_bluetooth,
                         enabled = st.hasToken, onClick = vm::toggleConnection, trailing = {})
                 }
                 row {
-                    ListRow("Crop on sync", "Saves a cropped copy of new photos and videos", R.drawable.ic_crop,
-                        value = st.cropOnSync?.label ?: "Off", onClick = { cropSheet = true })
+                    ListRow(stringResource(R.string.more_crop_on_sync), stringResource(R.string.more_crop_on_sync_sub), R.drawable.ic_crop,
+                        value = st.cropOnSync?.label ?: stringResource(R.string.common_off), onClick = { cropSheet = true })
                 }
-                row { ListRow("Gemini", if (st.hasKey) "Key, models, voice, instructions" else "API key not set", R.drawable.ic_auto_awesome, onClick = { nav.go(Route.AiSettings) }) }
+                row { ListRow(stringResource(R.string.tab_gemini), stringResource(if (st.hasKey) R.string.more_gemini_sub else R.string.more_gemini_no_key), R.drawable.ic_auto_awesome, onClick = { nav.go(Route.AiSettings) }) }
             }
-            SectionLabel("Developer")
+            SectionLabel(stringResource(R.string.more_sec_developer))
             ListGroup {
-                row { ListRow("Log", "${st.logLines} lines · copy or clear", R.drawable.ic_receipt_long, onClick = { nav.go(Route.Developer(0)) }) }
-                row { ListRow("Commands", "Raw protocol commands", R.drawable.ic_terminal, onClick = { nav.go(Route.Developer(1)) }) }
-                row { ListRow("Roadmap", "Done, untested and todo items", R.drawable.ic_checklist, onClick = { nav.go(Route.Developer(2)) }) }
+                row { ListRow(stringResource(R.string.more_log), stringResource(R.string.more_log_sub, st.logLines), R.drawable.ic_receipt_long, onClick = { nav.go(Route.Developer(0)) }) }
+                row { ListRow(stringResource(R.string.more_commands), stringResource(R.string.more_commands_sub), R.drawable.ic_terminal, onClick = { nav.go(Route.Developer(1)) }) }
+                row { ListRow(stringResource(R.string.more_roadmap), stringResource(R.string.more_roadmap_sub), R.drawable.ic_checklist, onClick = { nav.go(Route.Developer(2)) }) }
             }
             Text("XiaoLink ${BuildConfig.VERSION_NAME} · GPL-3.0", Modifier.fillMaxWidth().padding(top = 8.dp),
                 style = MaterialTheme.typography.bodySmall, color = Xiao.colors.muted, textAlign = TextAlign.Center)
         }
     }
     if (cropSheet) CropSheet(
-        "Crop on sync", initial = st.cropOnSync, action = "Save",
+        stringResource(R.string.more_crop_on_sync), initial = st.cropOnSync, action = stringResource(R.string.common_save),
         onApply = { vm.setCropOnSync(it); cropSheet = false }, onDismiss = { cropSheet = false },
-        note = "The glasses camera has no zoom setting. This crops on the phone after each sync and keeps the original.",
-        toggle = "Crop new synced media",
+        note = stringResource(R.string.more_crop_note),
+        toggle = stringResource(R.string.more_crop_toggle),
     )
 }

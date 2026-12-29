@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -108,7 +109,7 @@ fun AiScreen() {
     val nav = LocalNav.current
 
     Column(Modifier.fillMaxSize()) {
-        AppBar("Gemini") { IconBtn(R.drawable.ic_tune, "Gemini settings", { nav.go(Route.AiSettings) }) }
+        AppBar(stringResource(R.string.tab_gemini)) { IconBtn(R.drawable.ic_tune, stringResource(R.string.ai_settings_cd), { nav.go(Route.AiSettings) }) }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             item(key = "status") { StatusCard(st, onStop = vm::stop, onSetup = { nav.go(Route.AiSettings) }) }
@@ -119,7 +120,7 @@ fun AiScreen() {
                 VideoChatCard(videoChat, onOpen = { nav.go(Route.VideoChat) }, onStop = vm::stopVideoChat)
             }
             if (sessions.isEmpty()) item(key = "empty") {
-                Text("Conversations show up here: what you asked, what Gemini answered and the photos it looked at.",
+                Text(stringResource(R.string.ai_history_empty),
                     Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 32.dp),
                     style = MaterialTheme.typography.bodyMedium, color = Xiao.colors.muted, textAlign = TextAlign.Center)
             }
@@ -134,11 +135,11 @@ fun AiScreen() {
 private fun StatusCard(st: AiState, onStop: () -> Unit, onSetup: () -> Unit) {
     val c = Xiao.colors
     val (title, hint) = when {
-        !st.hasKey -> "Not set up" to "Add your Gemini API key to use Gemini on the glasses."
-        st.phase == "Listening" -> "Listening" to "The glasses microphone is streaming to Gemini"
-        st.phase == "Thinking" -> "Thinking" to "Waiting for Gemini; it may take a photo with the glasses"
-        st.phase == "Speaking" -> "Speaking" to "The answer plays on the glasses speakers"
-        else -> "Ready" to "Touch the temple or say the wake word to ask."
+        !st.hasKey -> stringResource(R.string.ai_status_not_setup) to stringResource(R.string.ai_status_not_setup_hint)
+        st.phase == "Listening" -> stringResource(R.string.ai_status_listening) to stringResource(R.string.ai_status_listening_hint)
+        st.phase == "Thinking" -> stringResource(R.string.ai_status_thinking) to stringResource(R.string.ai_status_thinking_hint)
+        st.phase == "Speaking" -> stringResource(R.string.ai_status_speaking) to stringResource(R.string.ai_status_speaking_hint)
+        else -> stringResource(R.string.ai_status_ready) to stringResource(R.string.ai_status_ready_hint)
     }
     XCard(Modifier.fillMaxWidth()) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -148,8 +149,8 @@ private fun StatusCard(st: AiState, onStop: () -> Unit, onSetup: () -> Unit) {
                 Text(hint, style = MaterialTheme.typography.bodySmall, color = c.muted)
             }
             when {
-                !st.hasKey -> XButton("Set up", onSetup)
-                st.phase != "Idle" -> XButton("Stop", onStop, icon = R.drawable.ic_stop_fill, tone = Tone.Stop)
+                !st.hasKey -> XButton(stringResource(R.string.common_setup), onSetup)
+                st.phase != "Idle" -> XButton(stringResource(R.string.common_stop), onStop, icon = R.drawable.ic_stop_fill, tone = Tone.Stop)
             }
         }
     }
@@ -159,11 +160,11 @@ private fun StatusCard(st: AiState, onStop: () -> Unit, onSetup: () -> Unit) {
 private fun VideoChatCard(st: VideoChatState, onOpen: () -> Unit, onStop: () -> Unit) {
     val c = Xiao.colors
     val (title, hint) = when (st.phase) {
-        VideoChatState.Phase.Starting -> "Starting video chat" to "Connecting to glasses camera and Gemini"
-        VideoChatState.Phase.WaitingVideo -> "Waiting for video" to "Receiver listening on :1935"
-        VideoChatState.Phase.Live -> "Live video chat" to "Streaming 1 FPS to Gemini · ${st.framesSent} frames"
-        VideoChatState.Phase.Reconnecting -> "Reconnecting" to "Gemini connection dropped; reconnecting"
-        VideoChatState.Phase.Idle -> "Live video chat" to "Hands-free live camera + voice conversation with Gemini."
+        VideoChatState.Phase.Starting -> stringResource(R.string.vchat_card_starting) to stringResource(R.string.vchat_card_starting_hint)
+        VideoChatState.Phase.WaitingVideo -> stringResource(R.string.vchat_card_waiting) to stringResource(R.string.vchat_card_waiting_hint)
+        VideoChatState.Phase.Live -> stringResource(R.string.vchat_title) to stringResource(R.string.vchat_card_live_hint, st.framesSent)
+        VideoChatState.Phase.Reconnecting -> stringResource(R.string.translate_reconnecting) to stringResource(R.string.translate_reconnecting_hint)
+        VideoChatState.Phase.Idle -> stringResource(R.string.vchat_title) to stringResource(R.string.vchat_card_idle_hint)
     }
     XCard(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpen)) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -172,8 +173,8 @@ private fun VideoChatCard(st: VideoChatState, onOpen: () -> Unit, onStop: () -> 
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 Text(hint, style = MaterialTheme.typography.bodySmall, color = c.muted)
             }
-            if (st.active) XButton("Stop", onStop, icon = R.drawable.ic_stop_fill, tone = Tone.Stop)
-            else XButton("Open", onOpen)
+            if (st.active) XButton(stringResource(R.string.common_stop), onStop, icon = R.drawable.ic_stop_fill, tone = Tone.Stop)
+            else XButton(stringResource(R.string.common_open), onOpen)
         }
         st.error?.let { Text(it, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp), style = MaterialTheme.typography.bodySmall, color = c.rec) }
     }
@@ -196,10 +197,10 @@ private fun SessionCard(session: AiSession, onPhoto: (String) -> Unit, onGallery
 private fun TurnView(turn: AiTurn, onPhoto: (String) -> Unit, onGallery: () -> Unit) {
     val c = Xiao.colors
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(turn.question.ifBlank { "(not transcribed)" }, Modifier.fillMaxWidth(),
+        Text(turn.question.ifBlank { stringResource(R.string.ai_not_transcribed) }, Modifier.fillMaxWidth(),
             style = MaterialTheme.typography.bodyLarge, color = if (turn.question.isBlank()) c.muted else c.text)
         turn.photo?.takeIf { File(it).exists() }?.let { path ->
-            AsyncImage(File(path), "Photo Gemini looked at",
+            AsyncImage(File(path), stringResource(R.string.ai_photo_cd),
                 Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(14.dp)).clickable(role = Role.Image) { onPhoto(path) },
                 contentScale = ContentScale.Crop)
         }
@@ -207,7 +208,7 @@ private fun TurnView(turn: AiTurn, onPhoto: (String) -> Unit, onGallery: () -> U
             Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surface2).padding(horizontal = 12.dp, vertical = 10.dp),
             style = MaterialTheme.typography.bodyMedium)
         if (turn.captured) Row(Modifier.clip(RoundedCornerShape(50)).clickable(role = Role.Button, onClick = onGallery)) {
-            Pill("Photo saved · open Gallery", icon = R.drawable.ic_photo_camera, fg = c.accent, bg = c.accentSoft)
+            Pill(stringResource(R.string.ai_photo_saved_pill), icon = R.drawable.ic_photo_camera, fg = c.accent, bg = c.accentSoft)
         }
         turn.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = c.rec) }
         Text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(turn.time)), style = MaterialTheme.typography.labelSmall, color = c.muted)
@@ -215,12 +216,13 @@ private fun TurnView(turn: AiTurn, onPhoto: (String) -> Unit, onGallery: () -> U
 }
 
 /** "Today, 14:03", "Yesterday, 09:12" or "Mon 13 Oct, 23:05". */
+@Composable
 private fun sessionTitle(time: Long): String {
     val day = { t: Long -> Calendar.getInstance().apply { timeInMillis = t }.let { it.get(Calendar.YEAR) * 1000 + it.get(Calendar.DAY_OF_YEAR) } }
     val clock = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(time))
     return when (day(System.currentTimeMillis()) - day(time)) {
-        0 -> "Today, $clock"
-        1 -> "Yesterday, $clock"
+        0 -> stringResource(R.string.ai_session_today, clock)
+        1 -> stringResource(R.string.ai_session_yesterday, clock)
         else -> SimpleDateFormat("EEE d MMM, HH:mm", Locale.getDefault()).format(Date(time))
     }
 }
