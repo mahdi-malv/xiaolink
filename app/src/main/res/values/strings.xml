@@ -1,3 +1,370 @@
 <resources>
     <string name="app_name">XiaoLink</string>
+
+    <!-- Common -->
+    <string name="common_back">Back</string>
+    <string name="common_close">Close</string>
+    <string name="common_save">Save</string>
+    <string name="common_cancel">Cancel</string>
+    <string name="common_start">Start</string>
+    <string name="common_stop">Stop</string>
+    <string name="common_open">Open</string>
+    <string name="common_send">Send</string>
+    <string name="common_run">Run</string>
+    <string name="common_share">Share</string>
+    <string name="common_sync">Sync</string>
+    <string name="common_connect">Connect</string>
+    <string name="common_disconnect">Disconnect</string>
+    <string name="common_connected">Connected</string>
+    <string name="common_connecting">Connecting…</string>
+    <string name="common_disconnected">Disconnected</string>
+    <string name="common_not_connected">Not connected</string>
+    <string name="common_setup">Set up</string>
+    <string name="common_settings">Settings</string>
+    <string name="common_default">Default</string>
+    <string name="common_on">On</string>
+    <string name="common_off">Off</string>
+    <string name="common_done">Done</string>
+    <string name="common_allow">Allow</string>
+    <string name="common_next">Next</string>
+    <string name="common_all">All</string>
+    <string name="common_today">Today</string>
+    <string name="common_yesterday">Yesterday</string>
+    <string name="common_not_set">Not set</string>
+    <string name="common_connect_first">Connect the glasses first</string>
+    <string name="common_photo">Photo</string>
+    <string name="common_video">Video</string>
+
+    <!-- Bottom navigation -->
+    <string name="tab_device">Device</string>
+    <string name="tab_gallery">Gallery</string>
+    <string name="tab_gemini">Gemini</string>
+    <string name="tab_more">More</string>
+
+    <!-- Foreground service -->
+    <string name="service_channel_name">Glasses connection</string>
+    <string name="service_ai_prefix">AI %1$s</string>
+
+    <!-- Controller / ViewModel messages -->
+    <string name="msg_no_reply">No reply from the glasses</string>
+    <string name="msg_setting_saved">%1$s saved</string>
+    <string name="msg_setting_kept_old">The glasses kept the old %1$s</string>
+    <string name="msg_stop_video_first">Stop the video first</string>
+    <string name="msg_press_button_for_id">Press the glasses button once so the app learns the camera id</string>
+    <string name="msg_crop_off">Crop on sync is off</string>
+    <string name="msg_crop_on">New synced media gets a %1$s copy</string>
+    <string name="msg_cropping_kept">Cropping… the original is kept</string>
+    <string name="msg_ai_saved">Saved. Applies from the next wake-up</string>
+    <string name="msg_history_cleared">History cleared</string>
+    <string name="msg_saved_to_gallery">Saved to the phone gallery</string>
+    <string name="msg_save_failed">Save failed: %1$s</string>
+    <string name="msg_no_app_open">No app can open this file</string>
+    <string name="msg_mac_copied">MAC address copied</string>
+    <string name="msg_reading_settings">Reading settings from the glasses</string>
+    <string name="msg_log_cleared">Log cleared</string>
+    <string name="msg_cmd_sent">Sent %1$s</string>
+    <string name="msg_copied_lines">Copied %1$d lines</string>
+    <string name="msg_no_phone_ip">No phone IP address. Join Wi-Fi or turn on hotspot.</string>
+    <string name="msg_gemini_failed">Gemini request failed</string>
+
+    <!-- Controller status -->
+    <string name="status_connecting_rfcomm">Connecting RFCOMM…</string>
+    <string name="status_connect_failed">Connect failed</string>
+    <string name="status_waiting_reconnect">Waiting to reconnect (%1$d s)</string>
+    <string name="status_signing_in">Signing in…</string>
+    <string name="status_sending_code">Sending code…</string>
+    <string name="status_verifying">Verifying…</string>
+    <string name="status_signed_out">Signed out</string>
+    <string name="status_need_code">Verification needed: send a code</string>
+    <string name="status_code_sent_email">Code sent by e-mail</string>
+    <string name="status_code_sent_sms">Code sent by SMS</string>
+    <string name="status_signed_in_loading">Signed in as %1$s. Loading devices…</string>
+    <string name="status_signed_in_none">Signed in as %1$s. No glasses bound to this account (use Pair new glasses below).</string>
+    <string name="status_signed_in_pick">Signed in as %1$s. Tap a device to use its key.</string>
+    <string name="status_error_fmt">Error: %1$s</string>
+    <string name="status_sync_starting">Starting sync…</string>
+    <string name="status_sync_needs_android10">Needs Android 10+</string>
+    <string name="status_sync_p2p_unavailable">Wi-Fi Direct unavailable: %1$s</string>
+    <string name="status_sync_creating_group">Creating Wi-Fi Direct group…</string>
+    <string name="status_sync_joining">Asking glasses to join…</string>
+    <string name="status_sync_listing">Listing files on %1$s…</string>
+    <string name="status_sync_downloading">Downloading %1$d/%2$d: %3$s</string>
+    <string name="status_sync_failed">Failed: %1$s</string>
+
+    <!-- Device screen -->
+    <string name="device_glasses_name">Xiaomi AI Glasses</string>
+    <string name="device_settings_cd">Glasses settings</string>
+    <string name="device_recent">Recent</string>
+    <string name="device_see_all">See all</string>
+    <string name="device_recording_fmt">Recording %1$s</string>
+    <string name="device_audio_fmt">Audio %1$s</string>
+    <string name="device_camera_busy">Camera busy</string>
+    <string name="device_camera_ready">Camera ready</string>
+    <string name="device_setup_title">Set up your glasses</string>
+    <string name="device_setup_subtitle">Sign in to Xiaomi to get the glasses key</string>
+    <string name="device_syncing">Syncing</string>
+    <string name="device_quick_settings">Quick settings</string>
+    <string name="device_video_length">Video length</string>
+    <string name="device_button">Button</string>
+    <string name="device_voice_wakeup">Voice wake-up</string>
+
+    <!-- Onboarding screen -->
+    <string name="onboarding_title">Connection</string>
+    <string name="onboarding_keep_key">Keep the saved key</string>
+    <string name="onboarding_signin_title">Sign in to Xiaomi</string>
+    <string name="onboarding_signin_body">XiaoLink needs your glasses\' key from Xiaomi cloud. Your password goes only to Xiaomi.</string>
+    <string name="onboarding_account_label">E-mail, phone or Xiaomi ID</string>
+    <string name="onboarding_password_label">Password</string>
+    <string name="onboarding_password_saved_label">Password (empty = saved session)</string>
+    <string name="onboarding_2fa_title">Xiaomi asks for a verification code</string>
+    <string name="onboarding_2fa_email">E-mail</string>
+    <string name="onboarding_2fa_sms">SMS</string>
+    <string name="onboarding_2fa_send_again">Send again</string>
+    <string name="onboarding_2fa_send_email">Send code by e-mail</string>
+    <string name="onboarding_2fa_send_sms">Send code by SMS</string>
+    <string name="onboarding_2fa_code">Code</string>
+    <string name="onboarding_2fa_verify">Verify</string>
+    <string name="onboarding_signin_btn">Sign in</string>
+    <string name="onboarding_fetch_key_btn">Fetch key again</string>
+    <string name="onboarding_manual_show">I already have a key</string>
+    <string name="onboarding_manual_hide">Hide manual key</string>
+    <string name="onboarding_sign_out">Sign out</string>
+    <string name="onboarding_manual_hint">Paste the hex encrypt_key and the glasses Bluetooth address.</string>
+    <string name="onboarding_key_label">encrypt_key (hex)</string>
+    <string name="onboarding_mac_label">Glasses MAC</string>
+    <string name="onboarding_choose_title">Choose your glasses</string>
+    <string name="onboarding_choose_found">Found %1$d on your Xiaomi account. Pair them in Android Bluetooth settings first.</string>
+    <string name="onboarding_choose_paired">Pick the paired glasses. Pair them in Android Bluetooth settings first.</string>
+    <string name="onboarding_paired_section">Paired with this phone</string>
+    <string name="onboarding_open_bt">Open Bluetooth settings</string>
+    <string name="onboarding_no_key">No key on the account</string>
+    <string name="onboarding_stay_connected">Stay connected</string>
+    <string name="onboarding_perm_nearby">Nearby devices</string>
+    <string name="onboarding_perm_nearby_sub">Bluetooth, Wi-Fi Direct and notifications</string>
+    <string name="onboarding_perm_cdm">Companion device</string>
+    <string name="onboarding_perm_cdm_sub">Android wakes the app when the glasses are near</string>
+    <string name="onboarding_perm_battery">No battery limits</string>
+    <string name="onboarding_perm_battery_sub">Keeps the session and the AI working with the screen off</string>
+    <string name="onboarding_bind_link">Pair new (reset) glasses instead</string>
+    <string name="onboarding_bind_title">Pair new glasses</string>
+    <string name="onboarding_bind_desc">Binds reset glasses to your Xiaomi account, then fetches the new key and connects. Select the paired glasses above first.</string>
+    <string name="onboarding_bind_code">Pairing code: %1$s</string>
+    <string name="onboarding_bind_btn">Bind</string>
+
+    <!-- Gallery & Viewer & Crop -->
+    <string name="gallery_title">Gallery</string>
+    <string name="gallery_tab_media">Photos &amp; videos</string>
+    <string name="gallery_tab_recordings">Recordings</string>
+    <string name="gallery_filter_photos">Photos</string>
+    <string name="gallery_filter_videos">Videos</string>
+    <string name="gallery_new_on_glasses">%1$d new on your glasses</string>
+    <string name="gallery_new_subtitle">Downloads over Wi-Fi Direct to this phone</string>
+    <string name="gallery_perm_prompt">Synced earlier but not shown?</string>
+    <string name="gallery_perm_allow">Allow media access</string>
+    <string name="gallery_items_count">%1$d items</string>
+    <string name="gallery_empty_title">No photos yet</string>
+    <string name="gallery_empty_body">Take a photo with the glasses, then tap Sync to copy it to this phone.</string>
+    <string name="rec_recording_on_glasses">Recording on glasses</string>
+    <string name="rec_record_audio">Record audio</string>
+    <string name="rec_record_hint">Two-finger gesture on the glasses, or start here</string>
+    <string name="rec_play">Play</string>
+    <string name="rec_pause">Pause</string>
+    <string name="rec_on_glasses">On glasses</string>
+    <string name="rec_empty_title">No recordings yet</string>
+    <string name="rec_empty_body">Record with the two-finger gesture on the glasses, then tap Sync to copy it to this phone.</string>
+    <string name="viewer_details">Details</string>
+    <string name="viewer_empty">Nothing to show</string>
+    <string name="viewer_ask_gemini">Ask Gemini</string>
+    <string name="viewer_crop">Crop</string>
+    <string name="viewer_still_on_glasses">Still on the glasses. This is a small preview;\nSync copies the full file to this phone.</string>
+    <string name="viewer_on_glasses_suffix">%1$s · on the glasses</string>
+    <string name="viewer_ask_title">Ask Gemini about this photo</string>
+    <string name="viewer_ask_need_key">Add a Gemini API key on the Gemini tab first.</string>
+    <string name="viewer_ask_question_label">Question</string>
+    <string name="viewer_ask_default_question">What is in this photo?</string>
+    <string name="viewer_asking">Asking Gemini…</string>
+    <string name="viewer_ask_btn">Ask</string>
+    <string name="viewer_crop_photo">Crop photo</string>
+    <string name="viewer_crop_video">Crop video</string>
+    <string name="viewer_crop_save">Save cropped copy</string>
+    <string name="viewer_crop_video_note">The video is re-encoded. This takes about as long as the video plays.</string>
+    <string name="crop_zoom">Zoom</string>
+    <string name="crop_shape">Shape</string>
+    <string name="crop_aspect_original">Original</string>
+    <string name="crop_pick_hint">Pick a zoom or a shape.</string>
+    <string name="crop_output_fmt">Output %1$d × %2$d px</string>
+    <string name="crop_output_from_fmt">Output %1$d × %2$d px (from a %3$d × %4$d photo)</string>
+
+    <!-- Gemini tab & AI screens -->
+    <string name="ai_settings_cd">Gemini settings</string>
+    <string name="ai_status_not_setup">Not set up</string>
+    <string name="ai_status_not_setup_hint">Add your Gemini API key to use Gemini on the glasses.</string>
+    <string name="ai_status_listening">Listening</string>
+    <string name="ai_status_listening_hint">The glasses microphone is streaming to Gemini</string>
+    <string name="ai_status_thinking">Thinking</string>
+    <string name="ai_status_thinking_hint">Waiting for Gemini; it may take a photo with the glasses</string>
+    <string name="ai_status_speaking">Speaking</string>
+    <string name="ai_status_speaking_hint">The answer plays on the glasses speakers</string>
+    <string name="ai_status_ready">Ready</string>
+    <string name="ai_status_ready_hint">Touch the temple or say the wake word to ask.</string>
+    <string name="ai_history_empty">Conversations show up here: what you asked, what Gemini answered and the photos it looked at.</string>
+    <string name="ai_not_transcribed">(not transcribed)</string>
+    <string name="ai_photo_cd">Photo Gemini looked at</string>
+    <string name="ai_photo_saved_pill">Photo saved · open Gallery</string>
+    <string name="ai_photo_deleted">Photo deleted</string>
+    <string name="ai_photo_save_btn">Save to phone gallery</string>
+    <string name="ai_session_today">Today, %1$s</string>
+    <string name="ai_session_yesterday">Yesterday, %1$s</string>
+
+    <!-- Live translation -->
+    <string name="translate_title">Live translation</string>
+    <string name="translate_starting">Starting</string>
+    <string name="translate_starting_hint">Opening the glasses microphone and Gemini</string>
+    <string name="translate_running">Translating</string>
+    <string name="translate_running_hint">Speech near the glasses is spoken in %1$s on the glasses speakers</string>
+    <string name="translate_reconnecting">Reconnecting</string>
+    <string name="translate_reconnecting_hint">Gemini connection dropped; reconnecting</string>
+    <string name="translate_need_key">Add your Gemini API key in settings first.</string>
+    <string name="translate_need_connect">Connect the glasses to start.</string>
+    <string name="translate_idle_hint">Hear what people around you say, translated into %1$s.</string>
+    <string name="translate_to">Translate to</string>
+
+    <!-- Live video chat -->
+    <string name="vchat_title">Live video chat</string>
+    <string name="vchat_card_starting">Starting video chat</string>
+    <string name="vchat_card_starting_hint">Connecting to glasses camera and Gemini</string>
+    <string name="vchat_card_waiting">Waiting for video</string>
+    <string name="vchat_card_waiting_hint">Receiver listening on :1935</string>
+    <string name="vchat_card_live_hint">Streaming 1 FPS to Gemini · %1$d frames</string>
+    <string name="vchat_card_idle_hint">Hands-free live camera + voice conversation with Gemini.</string>
+    <string name="vchat_output_phone_short">Phone</string>
+    <string name="vchat_output_default_short">Default</string>
+    <string name="vchat_refresh_ips_cd">Refresh phone IP addresses</string>
+    <string name="vchat_wifi_cd">Configure glasses Wi-Fi</string>
+    <string name="vchat_hint_live">Speak normally — Gemini sees your glasses view at 1 FPS.</string>
+    <string name="vchat_hint_waiting">Waiting for the glasses camera stream…</string>
+    <string name="vchat_hint_reconnecting">Reconnecting to Gemini…</string>
+    <string name="vchat_hint_idle">Start a live video chat so Gemini sees what you see. Replies play on the phone speaker (glasses mute speakers while streaming; choose Default for earbuds).</string>
+    <string name="vchat_msg_label">Message</string>
+    <string name="vchat_msg_placeholder">Ask about what you see…</string>
+    <string name="vchat_muted">Muted</string>
+    <string name="vchat_mic">Mic</string>
+    <string name="vchat_echo_gate">Auto-mute</string>
+    <string name="vchat_barge_in">Barge-in</string>
+    <string name="vchat_live_badge">LIVE</string>
+    <string name="vchat_speaking_badge">Speaking</string>
+    <string name="vchat_frames_fmt">%1$d frames</string>
+    <string name="vchat_preview_starting">Starting RTMP receiver and Gemini…</string>
+    <string name="vchat_preview_waiting">Receiver ready on :1935. Waiting for glasses camera…</string>
+    <string name="vchat_preview_connected">Camera stream connected</string>
+    <string name="vchat_preview_idle">Wear the glasses and tap Start to begin</string>
+    <string name="vchat_need_key">Set your Gemini API key first.</string>
+    <string name="vchat_out_phone_speaker">Phone speaker</string>
+    <string name="vchat_out_default_headset">Default / Headset</string>
+    <string name="vchat_no_ip">No phone network IP found. Join Wi-Fi or turn on mobile hotspot.</string>
+    <string name="vchat_glasses_wifi">Glasses Wi-Fi</string>
+    <string name="vchat_wifi_not_configured">Not configured — tap to send Wi-Fi to glasses</string>
+    <string name="vchat_stream_link">Stream</string>
+    <string name="vchat_typed">Typed</string>
+    <string name="vchat_wifi_desc">The glasses join this network to stream video to your phone. Use the same Wi-Fi as your phone, or your phone\'s hotspot.</string>
+    <string name="wifi_ssid_label">Network name</string>
+    <string name="wifi_password_label">Password (empty = open)</string>
+    <string name="wifi_send_btn">Send to glasses</string>
+    <string name="wifi_saved_list">Saved list</string>
+
+    <!-- Gemini settings -->
+    <string name="ai_set_title">Gemini settings</string>
+    <string name="ai_set_sec_account">Account</string>
+    <string name="ai_set_api_key">API key</string>
+    <string name="ai_set_api_hint">From aistudio.google.com. Stored on this phone only; sent only to Google.</string>
+    <string name="ai_set_sec_models">Models</string>
+    <string name="ai_set_live_model">Live model (voice)</string>
+    <string name="ai_set_photo_model">Photo model</string>
+    <string name="ai_set_models_hint">Leave empty for the default. The photo model answers questions about what the glasses camera sees.</string>
+    <string name="ai_set_sec_answers">Answers</string>
+    <string name="ai_set_voice">Voice</string>
+    <string name="ai_set_language">Answer language</string>
+    <string name="ai_set_language_ph">Same as the question</string>
+    <string name="ai_set_instructions">Custom instructions</string>
+    <string name="ai_set_instructions_ph">e.g. Keep answers to one sentence. I am vegetarian.</string>
+    <string name="ai_set_instructions_hint">Added to the built-in instructions, which handle the camera tools.</string>
+    <string name="ai_set_sec_history">History</string>
+    <string name="ai_set_clear_history">Clear history</string>
+    <string name="ai_set_clear_sub">%1$d of %2$d turns stored on this phone</string>
+    <string name="ai_set_clear_confirm_title">Clear history?</string>
+    <string name="ai_set_clear_confirm_body">Deletes all %1$d turns and their photos from this phone.</string>
+
+    <!-- Stream screen -->
+    <string name="stream_title">Live stream</string>
+    <string name="stream_query_cd">Query stream modes</string>
+    <string name="stream_this_phone">This phone</string>
+    <string name="stream_rtmp_server">RTMP server</string>
+    <string name="stream_no_ip">No network address. Join Wi-Fi or turn on the hotspot.</string>
+    <string name="stream_url_label">Stream URL</string>
+    <string name="stream_resolution">Resolution</string>
+    <string name="stream_fps">Frame rate</string>
+    <string name="stream_priority">Priority</string>
+    <string name="stream_mode_auto">Auto</string>
+    <string name="stream_mode_fps">Frame rate</string>
+    <string name="stream_mode_quality">Quality</string>
+    <string name="stream_wifi_not_sent">Not sent yet</string>
+    <string name="stream_start">Start stream</string>
+    <string name="stream_stop">Stop stream</string>
+    <string name="stream_modes_fmt">Modes: %1$s (1 Wi-Fi, 2 wired, 4 Bluetooth)</string>
+    <string name="stream_wifi_desc">The glasses join this network to push the stream. Use the same network as the receiver, or the phone hotspot.</string>
+    <string name="stream_preview_waiting">Receiver on :1935. Waiting for the glasses…</string>
+    <string name="stream_preview_idle">Choose This phone to preview here</string>
+
+    <!-- More screen -->
+    <string name="more_title">More</string>
+    <string name="more_sec_glasses">Glasses</string>
+    <string name="more_glasses_settings">Glasses settings</string>
+    <string name="more_glasses_settings_sub">Camera, AI, audio, light</string>
+    <string name="more_live_stream">Live stream</string>
+    <string name="more_live_stream_sub">RTMP push, phone preview, Wi-Fi</string>
+    <string name="more_sec_app">App</string>
+    <string name="more_connection">Connection</string>
+    <string name="more_mi_account">Xiaomi account %1$s</string>
+    <string name="more_key_saved">Key saved</string>
+    <string name="more_not_setup">Not set up</string>
+    <string name="more_crop_on_sync">Crop on sync</string>
+    <string name="more_crop_on_sync_sub">Saves a cropped copy of new photos and videos</string>
+    <string name="more_crop_note">The glasses camera has no zoom setting. This crops on the phone after each sync and keeps the original.</string>
+    <string name="more_crop_toggle">Crop new synced media</string>
+    <string name="more_gemini_sub">Key, models, voice, instructions</string>
+    <string name="more_gemini_no_key">API key not set</string>
+    <string name="more_sec_developer">Developer</string>
+    <string name="more_log">Log</string>
+    <string name="more_log_sub">%1$d lines · copy or clear</string>
+    <string name="more_commands">Commands</string>
+    <string name="more_commands_sub">Raw protocol commands</string>
+    <string name="more_roadmap">Roadmap</string>
+    <string name="more_roadmap_sub">Done, untested and todo items</string>
+
+    <!-- Glasses settings screen -->
+    <string name="gset_title">Glasses settings</string>
+    <string name="gset_read_cd">Read from glasses</string>
+    <string name="gset_sec_device">Device</string>
+    <string name="gset_bt_mac">Bluetooth MAC</string>
+    <string name="gset_no_glasses">No glasses selected</string>
+    <string name="gset_connect_hint">Connect the glasses to change settings.</string>
+    <string name="gset_reading">Reading settings…</string>
+    <string name="gset_raw_value">Raw value</string>
+    <string name="gset_not_reported">Not reported by these glasses: %1$s</string>
+    <string name="gset_num_warn">Raw protocol value (%1$d..%2$d). The meaning is not confirmed; the official app does not write it.</string>
+    <string name="gset_value_label">Value</string>
+    <string name="gset_write_btn">Write to glasses</string>
+
+    <!-- Developer screen -->
+    <string name="dev_title">Developer</string>
+    <string name="dev_copy_log">Copy log</string>
+    <string name="dev_clear_log">Clear log</string>
+    <string name="dev_tab_log">Log</string>
+    <string name="dev_tab_commands">Commands</string>
+    <string name="dev_tab_roadmap">Roadmap</string>
+    <string name="dev_last_response">Last response</string>
+    <string name="dev_events">Events</string>
+    <string name="dev_status_done">Done</string>
+    <string name="dev_status_untested">Untested</string>
+    <string name="dev_status_todo">TODO</string>
 </resources>

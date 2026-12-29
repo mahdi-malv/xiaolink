@@ -16,10 +16,12 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import wtf.mahdi.glassesconnect.GlassesController
+import wtf.mahdi.glassesconnect.R
 import wtf.mahdi.glassesconnect.UiState
 import wtf.mahdi.glassesconnect.protocol.GlassesSettings
 import wtf.mahdi.glassesconnect.ui.components.LocalSnack
 import wtf.mahdi.glassesconnect.ui.components.splitNote
+import wtf.mahdi.glassesconnect.ui.settings.SettingsFormat
 
 val LocalController = staticCompositionLocalOf<GlassesController> { error("No GlassesController") }
 
@@ -37,16 +39,16 @@ abstract class ControllerViewModel(protected val c: GlassesController) : ViewMod
      * reads all settings ~0.8 s after a write) and report whether the glasses kept the new value.
      */
     fun writeSetting(group: GlassesSettings.Group, item: GlassesSettings.Item, value: Long) {
-        if (!c.ui.value.ready) return message("Connect the glasses first")
+        if (!c.ui.value.ready) return message(c.str(R.string.common_connect_first))
         c.editSetting(group, item, value)
         c.applySettings(group)
-        val name = splitNote(item.label).first
+        val name = splitNote(SettingsFormat.itemLabel(item)).first
         viewModelScope.launch {
             val reread = withTimeoutOrNull(5_000) { c.ui.first { it.settingsDirty.isEmpty() && it.settings != null } }
             when {
-                reread == null -> message("No reply from the glasses")
-                GlassesSettings.get(reread.settings!!, group, item) == value -> message("$name saved")
-                else -> message("The glasses kept the old $name")
+                reread == null -> message(c.str(R.string.msg_no_reply))
+                GlassesSettings.get(reread.settings!!, group, item) == value -> message(c.str(R.string.msg_setting_saved, name))
+                else -> message(c.str(R.string.msg_setting_kept_old, name))
             }
         }
     }

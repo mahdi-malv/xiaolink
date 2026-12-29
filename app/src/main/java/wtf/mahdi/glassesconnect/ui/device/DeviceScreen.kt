@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -84,15 +85,16 @@ fun DeviceScreen() {
         Row(Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 56.dp).padding(start = 18.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             XIcon(R.drawable.ic_eyeglasses, tint = Xiao.colors.accent, size = 26.dp)
             Text("XiaoLink", Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.headlineSmall)
-            IconBtn(R.drawable.ic_tune, "Glasses settings", { nav.go(Route.Settings) })
+            IconBtn(R.drawable.ic_tune, stringResource(R.string.device_settings_cd), { nav.go(Route.Settings) })
         }
         Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             Hero(st, flashes)
             if (!st.ready) ConnectCard(st, onConnect = vm::connect, onSetup = { nav.go(Route.Onboarding()) })
             Actions(st, onPhoto = { vm.photo(); if (st.ready && !st.recording) flashes++ }, onVideo = vm::video, onSync = vm::sync)
-            if (st.ui.syncing || st.ui.syncStatus.startsWith("Failed")) SyncStatus(st)
+            val syncFailed = st.ui.syncStatus.startsWith("Failed") || st.ui.syncStatus.startsWith("同步失败")
+            if (st.ui.syncing || syncFailed) SyncStatus(st, syncFailed)
             if (st.recent.isNotEmpty()) {
-                SectionHeader("Recent", "See all") { nav.go(Route.Gallery) }
+                SectionHeader(stringResource(R.string.device_recent), stringResource(R.string.device_see_all)) { nav.go(Route.Gallery) }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     st.recent.forEach { item -> MediaThumb(item, { nav.go(Route.Viewer(item.key)) }, Modifier.weight(1f), corner = 14.dp) }
                     repeat(4 - st.recent.size) { Spacer(Modifier.weight(1f)) }
@@ -119,18 +121,18 @@ private fun Hero(st: DeviceState, flashes: Int) {
             .background(Brush.radialGradient(listOf(c.accentSoft, Color.Transparent))))
         Column(Modifier.padding(18.dp)) {
             Row(verticalAlignment = Alignment.Bottom) {
-                Text("Xiaomi AI Glasses", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(R.string.device_glasses_name), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                 Text(st.ui.address.takeLast(5).ifEmpty { "O95" }, style = MaterialTheme.typography.bodySmall, color = c.muted)
             }
             Image(
-                painterResource(R.drawable.glasses_hero), "Xiaomi AI Glasses",
+                painterResource(R.drawable.glasses_hero), stringResource(R.string.device_glasses_name),
                 Modifier.fillMaxWidth(0.86f).align(Alignment.CenterHorizontally).padding(vertical = 12.dp)
                     .graphicsLayer { alpha = if (st.ready) 1f else 0.6f },
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 val (label, dot) = when {
-                    st.ready -> "Connected" to c.ok
-                    st.ui.connecting -> "Connecting…" to c.warn
+                    st.ready -> stringResource(R.string.common_connected) to c.ok
+                    st.ui.connecting -> stringResource(R.string.common_connecting) to c.warn
                     else -> st.ui.state to c.muted
                 }
                 Pill(label, dot = dot)
@@ -148,12 +150,12 @@ private fun CameraPill(st: DeviceState) {
     val since = st.ui.recordingSince
     if (since != null) {
         val elapsed by produceState(0L, since) { while (true) { value = (System.currentTimeMillis() - since) / 1000; delay(1000) } }
-        Pill("Recording ${clock(elapsed)}", dot = c.rec, fg = c.rec, bg = c.recSoft)
+        Pill(stringResource(R.string.device_recording_fmt, clock(elapsed)), dot = c.rec, fg = c.rec, bg = c.recSoft)
     } else if (st.ui.audioSince != null) {
         val audio = st.ui.audioSince
         val elapsed by produceState(0L, audio) { while (true) { value = (System.currentTimeMillis() - audio) / 1000; delay(1000) } }
-        Pill("Audio ${clock(elapsed)}", icon = R.drawable.ic_mic_fill, fg = c.rec, bg = c.recSoft)
-    } else Pill(if (st.cameraBusy) "Camera busy" else "Camera ready", icon = R.drawable.ic_photo_camera)
+        Pill(stringResource(R.string.device_audio_fmt, clock(elapsed)), icon = R.drawable.ic_mic_fill, fg = c.rec, bg = c.recSoft)
+    } else Pill(stringResource(if (st.cameraBusy) R.string.device_camera_busy else R.string.device_camera_ready), icon = R.drawable.ic_photo_camera)
 }
 
 @Composable
@@ -165,25 +167,25 @@ private fun ConnectCard(st: DeviceState, onConnect: () -> Unit, onSetup: () -> U
     ) {
         XIcon(R.drawable.ic_bluetooth, tint = c.accent)
         Column(Modifier.weight(1f)) {
-            Text(if (st.needsSetup) "Set up your glasses" else "Not connected", style = MaterialTheme.typography.titleSmall)
-            Text(if (st.needsSetup) "Sign in to Xiaomi to get the glasses key" else st.ui.state, style = MaterialTheme.typography.bodySmall, color = c.muted)
+            Text(stringResource(if (st.needsSetup) R.string.device_setup_title else R.string.common_not_connected), style = MaterialTheme.typography.titleSmall)
+            Text(if (st.needsSetup) stringResource(R.string.device_setup_subtitle) else st.ui.state, style = MaterialTheme.typography.bodySmall, color = c.muted)
         }
-        if (st.needsSetup) XButton("Set up", onSetup) else XButton("Connect", onConnect, enabled = !st.ui.connecting)
+        if (st.needsSetup) XButton(stringResource(R.string.common_setup), onSetup) else XButton(stringResource(R.string.common_connect), onConnect, enabled = !st.ui.connecting)
     }
 }
 
 @Composable
 private fun Actions(st: DeviceState, onPhoto: () -> Unit, onVideo: () -> Unit, onSync: () -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        ActionTile("Photo", R.drawable.ic_photo_camera_fill, onPhoto, Modifier.weight(1f), enabled = st.ready)
+        ActionTile(stringResource(R.string.common_photo), R.drawable.ic_photo_camera_fill, onPhoto, Modifier.weight(1f), enabled = st.ready)
         val since = st.ui.recordingSince
         val elapsed by produceState(0L, since) { while (since != null) { value = (System.currentTimeMillis() - since) / 1000; delay(1000) } }
         ActionTile(
-            if (since != null) "Stop" else "Video", if (since != null) R.drawable.ic_stop_fill else R.drawable.ic_videocam_fill, onVideo,
+            stringResource(if (since != null) R.string.common_stop else R.string.common_video), if (since != null) R.drawable.ic_stop_fill else R.drawable.ic_videocam_fill, onVideo,
             Modifier.weight(1f), enabled = st.ready, recording = since != null, caption = since?.let { clock(elapsed) },
         )
         ActionTile(
-            if (st.ui.syncing) "Syncing" else "Sync", if (st.ui.syncing) R.drawable.ic_downloading else R.drawable.ic_sync, onSync,
+            stringResource(if (st.ui.syncing) R.string.device_syncing else R.string.common_sync), if (st.ui.syncing) R.drawable.ic_downloading else R.drawable.ic_sync, onSync,
             Modifier.weight(1f), enabled = st.ready && !st.ui.syncing, badge = st.ui.pending.size.takeIf { it > 0 && !st.ui.syncing },
         )
     }
@@ -219,11 +221,11 @@ private fun ActionTile(
 }
 
 @Composable
-private fun SyncStatus(st: DeviceState) {
+private fun SyncStatus(st: DeviceState, failed: Boolean) {
     val c = Xiao.colors
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.surface).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(st.ui.syncStatus.ifEmpty { "Starting sync…" }, style = MaterialTheme.typography.bodyMedium,
-            color = if (st.ui.syncStatus.startsWith("Failed")) c.rec else c.text)
+        Text(st.ui.syncStatus.ifEmpty { stringResource(R.string.status_sync_starting) }, style = MaterialTheme.typography.bodyMedium,
+            color = if (failed) c.rec else c.text)
         if (st.ui.syncing) LinearProgressIndicator(Modifier.fillMaxWidth(), color = c.accent, trackColor = c.surface2)
     }
 }
@@ -231,9 +233,14 @@ private fun SyncStatus(st: DeviceState) {
 @Composable
 private fun QuickSettings(setting: ByteArray, vm: DeviceViewModel, onAll: () -> Unit) {
     var choice by remember { mutableStateOf<Pair<GlassesSettings.Group, GlassesSettings.Item>?>(null) }
-    SectionHeader("Quick settings", "All", onAll)
+    val videoLengthLabel = stringResource(R.string.device_video_length)
+    val buttonLabel = stringResource(R.string.device_button)
+    SectionHeader(stringResource(R.string.device_quick_settings), stringResource(R.string.common_all), onAll)
     ListGroup {
-        listOf(SettingsFormat.videoDuration to ("Video length" to R.drawable.ic_timer), SettingsFormat.shootingMode to ("Button" to R.drawable.ic_touch_app))
+        listOf(
+            SettingsFormat.videoDuration to (videoLengthLabel to R.drawable.ic_timer),
+            SettingsFormat.shootingMode to (buttonLabel to R.drawable.ic_touch_app),
+        )
             .forEach { (gi, meta) ->
                 val (g, item) = gi
                 val v = GlassesSettings.get(setting, g, item)
@@ -241,13 +248,13 @@ private fun QuickSettings(setting: ByteArray, vm: DeviceViewModel, onAll: () -> 
             }
         val (wg, wi) = SettingsFormat.voiceWake
         GlassesSettings.get(setting, wg, wi)?.let { v ->
-            row { SwitchRow("Voice wake-up", checked = v == 1L, icon = R.drawable.ic_record_voice_over) { vm.writeSetting(wg, wi, if (it) 1 else 0) } }
+            row { SwitchRow(stringResource(R.string.device_voice_wakeup), checked = v == 1L, icon = R.drawable.ic_record_voice_over) { vm.writeSetting(wg, wi, if (it) 1 else 0) } }
         }
     }
     choice?.let { (g, item) ->
         val kind = item.kind as GlassesSettings.Choice
         val current = GlassesSettings.get(setting, g, item)
-        ChoiceSheet(SettingsFormat.title(g) + " · " + item.label.substringBefore(" ("), SettingsFormat.options(kind, current), current,
+        ChoiceSheet(SettingsFormat.title(g) + " · " + SettingsFormat.itemLabel(item).substringBefore(" (").substringBefore("（"), SettingsFormat.options(kind, current), current,
             onPick = { vm.writeSetting(g, item, it); choice = null }, onDismiss = { choice = null })
     }
 }

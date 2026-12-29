@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -111,17 +112,17 @@ private fun RecorderCard(ready: Boolean, since: Long?, onRecord: (Boolean) -> Un
             val elapsed by produceState(0L, since) { while (true) { value = (System.currentTimeMillis() - since) / 1000; delay(1000) } }
             Box(Modifier.size(10.dp).clip(CircleShape).background(c.rec))
             Column(Modifier.weight(1f)) {
-                Text("Recording on glasses", style = MaterialTheme.typography.titleSmall, color = c.rec)
+                Text(stringResource(R.string.rec_recording_on_glasses), style = MaterialTheme.typography.titleSmall, color = c.rec)
                 Text(clock(elapsed * 1000), style = MaterialTheme.typography.bodySmall, color = c.muted)
             }
-            XButton("Stop", { onRecord(false) }, icon = R.drawable.ic_stop_fill, enabled = ready, tone = Tone.Stop)
+            XButton(stringResource(R.string.common_stop), { onRecord(false) }, icon = R.drawable.ic_stop_fill, enabled = ready, tone = Tone.Stop)
         } else {
             XIcon(R.drawable.ic_mic, tint = c.accent)
             Column(Modifier.weight(1f)) {
-                Text("Record audio", style = MaterialTheme.typography.titleSmall)
-                Text("Two-finger gesture on the glasses, or start here", style = MaterialTheme.typography.bodySmall, color = c.muted)
+                Text(stringResource(R.string.rec_record_audio), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.rec_record_hint), style = MaterialTheme.typography.bodySmall, color = c.muted)
             }
-            XButton("Start", { onRecord(true) }, icon = R.drawable.ic_mic_fill, enabled = ready, tone = Tone.Ghost)
+            XButton(stringResource(R.string.common_start), { onRecord(true) }, icon = R.drawable.ic_mic_fill, enabled = ready, tone = Tone.Ghost)
         }
     }
 }
@@ -138,7 +139,7 @@ private fun RecordingRow(rec: Recording, player: RecordingPlayer, onShare: (Reco
             val playing = active && player.playing
             Box(
                 Modifier.size(44.dp).clip(CircleShape).background(c.accent)
-                    .clickable(role = Role.Button, onClickLabel = if (playing) "Pause" else "Play") { player.toggle(rec.uri) },
+                    .clickable(role = Role.Button, onClickLabel = stringResource(if (playing) R.string.rec_pause else R.string.rec_play)) { player.toggle(rec.uri) },
                 contentAlignment = Alignment.Center,
             ) { XIcon(if (playing) R.drawable.ic_pause else R.drawable.ic_play_arrow_fill, tint = c.onAccent) }
             Column(Modifier.weight(1f)) {
@@ -146,7 +147,7 @@ private fun RecordingRow(rec: Recording, player: RecordingPlayer, onShare: (Reco
                 Text(listOfNotNull(rec.durationMs?.let(::clock), megabytes(rec.size)).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall, color = c.muted)
             }
-            IconBtn(R.drawable.ic_share, "Share", { onShare(rec) }, tint = c.muted)
+            IconBtn(R.drawable.ic_share, stringResource(R.string.common_share), { onShare(rec) }, tint = c.muted)
         }
         if (active) {
             val total = player.duration.takeIf { it > 0 } ?: rec.durationMs ?: 0
@@ -176,7 +177,7 @@ private fun GlassesRecordingRow(file: GlassesEvents.MediaFile) {
         }
         Column(Modifier.weight(1f)) {
             Text(title(GalleryItem.millis(file.timestamp)), style = MaterialTheme.typography.titleSmall, maxLines = 1)
-            Text(listOfNotNull("On glasses", file.duration?.let { clock(it * 1000) }, megabytes(file.size)).joinToString(" · "),
+            Text(listOfNotNull(stringResource(R.string.rec_on_glasses), file.duration?.let { clock(it * 1000) }, megabytes(file.size)).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall, color = c.muted)
         }
     }
@@ -190,8 +191,8 @@ private fun EmptyRecordings() {
         Box(Modifier.size(64.dp).clip(RoundedCornerShape(22.dp)).background(c.surface2), contentAlignment = Alignment.Center) {
             XIcon(R.drawable.ic_graphic_eq, tint = c.muted, size = 30.dp)
         }
-        Text("No recordings yet", style = MaterialTheme.typography.titleMedium)
-        Text("Record with the two-finger gesture on the glasses, then tap Sync to copy it to this phone.",
+        Text(stringResource(R.string.rec_empty_title), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.rec_empty_body),
             style = MaterialTheme.typography.bodyMedium, color = c.muted, textAlign = TextAlign.Center)
     }
 }
@@ -199,7 +200,7 @@ private fun EmptyRecordings() {
 @Composable
 private fun title(millis: Long): String {
     val context = LocalContext.current
-    return "${dayLabel(millis)}, ${DateFormat.getTimeFormat(context).format(Date(millis))}"
+    return "${dayLabel(millis, stringResource(R.string.common_today), stringResource(R.string.common_yesterday))}, ${DateFormat.getTimeFormat(context).format(Date(millis))}"
 }
 
 private fun clock(ms: Long): String {

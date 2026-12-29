@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import wtf.mahdi.glassesconnect.GlassesController
+import wtf.mahdi.glassesconnect.R
 import wtf.mahdi.glassesconnect.protocol.GlassesCommands
 import wtf.mahdi.glassesconnect.protocol.GlassesEvents
 import wtf.mahdi.glassesconnect.ui.ControllerViewModel
@@ -56,7 +57,7 @@ class GalleryViewModel(c: GlassesController, private val gallery: PhoneGallery) 
     fun refresh() = gallery.refresh()
 
     fun sync() {
-        if (!c.ui.value.ready) return message("Connect the glasses first")
+        if (!c.ui.value.ready) return message(c.str(R.string.common_connect_first))
         c.syncGallery()
     }
 
@@ -65,7 +66,7 @@ class GalleryViewModel(c: GlassesController, private val gallery: PhoneGallery) 
      * The glasses should answer with RecordStatus (id 22); the status query is a fallback.
      */
     fun record(start: Boolean) {
-        if (!c.ui.value.ready) return message("Connect the glasses first")
+        if (!c.ui.value.ready) return message(c.str(R.string.common_connect_first))
         c.send(GlassesCommands.catalog.first { it.key == if (start) "record_start" else "record_stop" })
         viewModelScope.launch { delay(1_500); c.send(GlassesCommands.catalog.first { it.key == "record_status" }) }
     }
@@ -88,7 +89,7 @@ class ViewerViewModel(c: GlassesController, private val gallery: PhoneGallery, p
 
     fun crop(item: GalleryItem.Phone, spec: wtf.mahdi.glassesconnect.CropSpec) {
         c.cropMedia(item.uri, item.name, item.takenAt, item.isVideo, spec)
-        message("Cropping… the original is kept")
+        message(c.str(R.string.msg_cropping_kept))
     }
 
     val items: StateFlow<List<GalleryItem>> = combine(c.ui, gallery.items) { ui, phone -> GalleryItem.combine(phone, ui.pending, ui.thumbs) }
@@ -106,8 +107,8 @@ class ViewerViewModel(c: GlassesController, private val gallery: PhoneGallery, p
         _answer.value = Answer.Busy
         viewModelScope.launch {
             _answer.value = runCatching {
-                withContext(Dispatchers.IO) { c.askAboutPhoto(jpeg(item), question.ifBlank { "What is in this photo?" }) }
-            }.fold({ Answer.Text(it) }, { Answer.Error(it.message ?: "Gemini request failed") })
+                withContext(Dispatchers.IO) { c.askAboutPhoto(jpeg(item), question.ifBlank { c.str(R.string.viewer_ask_default_question) }) }
+            }.fold({ Answer.Text(it) }, { Answer.Error(it.message ?: c.str(R.string.msg_gemini_failed)) })
         }
     }
 

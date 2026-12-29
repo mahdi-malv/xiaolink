@@ -56,7 +56,7 @@ class GlassesService : Service() {
     override fun onCreate() {
         super.onCreate()
         if (Build.VERSION.SDK_INT >= 26) getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL, "Glasses connection", NotificationManager.IMPORTANCE_LOW))
+            NotificationChannel(CHANNEL, getString(R.string.service_channel_name), NotificationManager.IMPORTANCE_LOW))
         val filter = IntentFilter().apply {
             addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
             addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
@@ -79,7 +79,15 @@ class GlassesService : Service() {
         if (!collecting) {
             collecting = true
             scope.launch {
-                controller.ui.map { it.state + (it.battery?.let { b -> " · $b%" } ?: "") + if (it.aiState != "Idle") " · AI ${it.aiState}" else "" }
+                controller.ui.map {
+                    val aiLabel = when (it.aiState) {
+                        "Listening" -> getString(R.string.ai_status_listening)
+                        "Thinking" -> getString(R.string.ai_status_thinking)
+                        "Speaking" -> getString(R.string.ai_status_speaking)
+                        else -> it.aiState
+                    }
+                    it.state + (it.battery?.let { b -> " · $b%" } ?: "") + if (it.aiState != "Idle") " · ${getString(R.string.service_ai_prefix, aiLabel)}" else ""
+                }
                     .distinctUntilChanged()
                     .collect { getSystemService(NotificationManager::class.java).notify(ID, notification(it)) }
             }
@@ -105,7 +113,7 @@ class GlassesService : Service() {
             .setContentIntent(open)
             .setOngoing(true)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .addAction(0, "Disconnect", stop)
+            .addAction(0, getString(R.string.common_disconnect), stop)
             .build()
     }
 
